@@ -1,19 +1,20 @@
 
 from __future__ import annotations
 
-import json
 import logging
+import math
 import os
-import tempfile
+import re
 from typing import Optional
 
-import pyembroidery
 from fastapi import FastAPI, File, Form, HTTPException, UploadFile
 from fastapi.responses import Response
+
 from preprocess import preprocess_image
 from contours import extract_regions
 from stitches import build_stitch_plan
 from pes_exporter import export_and_validate_pes
+
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger("bordai")
@@ -21,12 +22,35 @@ logger = logging.getLogger("bordai")
 app = FastAPI(
     title="BordAI API",
     description="Backend experimental de conversão de imagens em bordados PES.",
-    version="0.2.0",
+    version="1.0.0",
 )
 
 MAX_UPLOAD_BYTES = 10 * 1024 * 1024
-ALLOWED_TYPES = {"image/png", "image/jpeg"}
-ALLOWED_STITCH_TYPES = {"STRAIGHT", "ZIGZAG", "FILL"}
+
+ALLOWED_TYPES = {
+    "image/png",
+    "image/jpeg",
+}
+
+ALLOWED_STITCH_TYPES = {
+    "STRAIGHT",
+    "ZIGZAG",
+    "FILL",
+}
+
+
+def validate_number(value: float, name: str) -> None:
+    if not math.isfinite(value):
+        raise HTTPException(
+            status_code=422,
+            detail=f"{name} precisa ser um número válido."
+        )
+
+
+def safe_filename(filename: Optional[str]) -> str:
+    name = os.path.splitext(filename or "bordai")[0]
+    name = re.sub(r"[^a-zA-Z0-9_-]", "_", name)
+    return name[:40] or "bordai"
 
 
 @app.get("/")
@@ -34,7 +58,7 @@ def home():
     return {
         "app": "BordAI",
         "status": "online",
-        "message": "Servidor funcionando!"
+        "version": app.version,
     }
 
 
@@ -56,26 +80,36 @@ async def convert_image(
 ):
     if image.content_type not in ALLOWED_TYPES:
         raise HTTPException(
-            status_code=400,
+            status_code=415,
             detail="Envie uma imagem PNG ou JPEG."
         )
 
-    if not (10 <= width_mm <= 400 and 10 <= height_mm <= 400):
+    validate_number(width_mm, "Largura")
+    validate_number(height_mm, "Altura")
+    validate_number(stitch_spacing_mm, "Espaçamento")
+
+    if not (10 <= width_mm <= 400):
         raise HTTPException(
             status_code=422,
-            detail="Largura e altura devem ficar entre 10 e 400 mm."
+            detail="A largura deve ficar entre 10 e 400 mm."
+        )
+
+    if not (10 <= height_mm <= 400):
+        raise HTTPException(
+            status_code=422,
+            detail="A altura deve ficar entre 10 e 400 mm."
         )
 
     if not (1 <= color_count <= 15):
         raise HTTPException(
             status_code=422,
-            detail="color_count deve ficar entre 1 e 15."
+            detail="A quantidade de cores deve ficar entre 1 e 15."
         )
 
     if not (0.4 <= stitch_spacing_mm <= 5.0):
         raise HTTPException(
             status_code=422,
-            detail="stitch_spacing_mm deve ficar entre 0,4 e 5,0 mm."
+            detail="O espaçamento deve ficar entre 0,4 e 5,0 mm."
         )
 
     stitch_type = stitch_type.upper().strip()
@@ -83,16 +117,10 @@ async def convert_image(
     if stitch_type not in ALLOWED_STITCH_TYPES:
         raise HTTPException(
             status_code=422,
-            detail="stitch_type deve ser STRAIGHT, ZIGZAG ou FILL."
+            detail="Tipo de costura inválido."
         )
 
     raw = await image.read(MAX_UPLOAD_BYTES + 1)
-
-    if len(raw) > MAX_UPLOAD_BYTES:
-        raise HTTPException(
-            status_code=413,
-            detail="Imagem maior que o limite de 10 MB."
-        )
 
     if not raw:
         raise HTTPException(
@@ -100,54 +128,70 @@ async def convert_image(
             detail="Imagem vazia."
         )
 
+    if len(raw) > MAX_UPLOAD_BYTES:
+        raise HTTPException(
+            status_code=413,
+            detail="Imagem maior que o limite de 10 MB."
+        )
+
     try:
         normalized = preprocess_image(
-            raw, width_mm, height_mm, color_count
+            raw,
+            width_mm,
+            height_mm,
+            color_count,
         )
+
+        actual_width = normalized["width_mm"]
+        actual_height = normalized["height_mm"]
 
         regions = extract_regions(normalized)
 
         if not regions:
             raise ValueError(
-                "Não foram encontradas regiões bordáveis na imagem."
+                "Não foram encontradas regiões bordáveis."
             )
 
         plan = build_stitch_plan(
             regions=regions,
-            width_mm=normalized["width_mm"],
-            height_mm=normalized["height_mm"],
+            width_mm=actual_width,
+            height_mm=actual_height,
             stitch_type=stitch_type,
             spacing_mm=stitch_spacing_mm,
         )
 
         if plan["stitch_count"] < 2:
             raise ValueError(
-                "A imagem gerou poucos pontos para formar um bordado."
+                "A imagem gerou poucos pontos de costura."
             )
 
         pes_bytes = export_and_validate_pes(plan)
+
+        if not pes_bytes.startswith(b"#PES"):
+            raise ValueError("Arquivo PES inválido.")
+
+    except HTTPException:
+        raise
 
     except Exception as exc:
         logger.exception("Falha na conversão")
         raise HTTPException(
             status_code=422,
-            detail=f"Não foi possível converter a imagem: {str(exc)[:240]}"
+            detail=(
+                "Não foi possível converter a imagem: "
+                f"{str(exc)[:240]}"
+            )
         ) from exc
 
-    safe_name = os.path.splitext(image.filename or "bordai")[0]
-    safe_name = "".join(
-        c for c in safe_name if c.isalnum() or c in "-_ "
-    ).strip()[:40] or "bordai"
-
-    filename = f"{safe_name}.pes"
+    filename = f"{safe_filename(image.filename)}.pes"
 
     headers = {
         "Content-Disposition": f'attachment; filename="{filename}"',
         "X-PES-Stitch-Count": str(plan["stitch_count"]),
         "X-PES-Color-Count": str(plan["color_count"]),
-        "X-PES-Width-Mm": str(width_mm),
-        "X-PES-Height-Mm": str(height_mm),
-        "X-Backend-Engine": "bordai-opencv-shapely-pyembroidery-experimental",
+        "X-PES-Width-Mm": str(actual_width),
+        "X-PES-Height-Mm": str(actual_height),
+        "X-Backend-Engine": "bordai-1.0-experimental",
     }
 
     return Response(
