@@ -2,11 +2,15 @@
 from __future__ import annotations
 
 import math
-from shapely.geometry import LineString, Polygon
+from shapely.geometry import LineString
 
 MAX_STITCH_MM = 4.0
 MAX_TOTAL_STITCHES = 90000
-MIN_SPACING_MM = 0.4
+
+# Configurações experimentais
+MIN_ROW_SPACING_MM = 0.4
+DEFAULT_ROW_SPACING_MM = 0.4
+DEFAULT_STITCH_SPACING_MM = 2.0
 
 
 def _distance(a, b):
@@ -84,7 +88,7 @@ def _get_scanline_segments(poly, y):
 
 
 def _scanline_points(poly, row_spacing, stitch_spacing):
-    minx, miny, _, maxy = poly.bounds
+    _, miny, _, maxy = poly.bounds
 
     y = miny + row_spacing / 2
     row = 0
@@ -114,14 +118,11 @@ def _scanline_points(poly, row_spacing, stitch_spacing):
 
             for i in range(count + 1):
                 t = i / count
-
                 points.append((
                     a[0] + (b[0] - a[0]) * t,
                     a[1] + (b[1] - a[1]) * t,
                 ))
 
-            # Cada trecho é independente.
-            # Isso evita costuras atravessando espaços vazios.
             yield points
 
         row += 1
@@ -133,18 +134,16 @@ def _add_stitch(commands, a, b):
         commands.append(("STITCH", point))
 
 
-def _add_fill(commands, poly, spacing):
-    row_spacing = max(MIN_SPACING_MM, spacing)
-
+def _add_fill(commands, poly, row_spacing, stitch_spacing):
     for points in _scanline_points(
         poly,
         row_spacing,
-        spacing,
+        stitch_spacing,
     ):
         if len(points) < 2:
             continue
 
-        # Salto até o início do próximo trecho.
+        # Não costura através de áreas vazias.
         commands.append(("JUMP", points[0]))
 
         last = points[0]
@@ -179,14 +178,13 @@ def build_stitch_plan(
     stitch_type: str,
     spacing_mm: float,
 ) -> dict:
-    """Gera um plano de costura para desenhos vetoriais."""
 
     if width_mm <= 0 or height_mm <= 0:
         raise ValueError("Dimensões inválidas.")
 
-    if spacing_mm < MIN_SPACING_MM:
+    if spacing_mm < MIN_ROW_SPACING_MM:
         raise ValueError(
-            f"O espaçamento mínimo é {MIN_SPACING_MM} mm."
+            f"O espaçamento mínimo é {MIN_ROW_SPACING_MM} mm."
         )
 
     stitch_type = stitch_type.upper()
@@ -205,10 +203,8 @@ def build_stitch_plan(
 
         if geometry.geom_type == "Polygon":
             polygons = [geometry]
-
         elif geometry.geom_type == "MultiPolygon":
             polygons = list(geometry.geoms)
-
         else:
             continue
 
@@ -220,6 +216,15 @@ def build_stitch_plan(
     color_blocks = []
     total_stitches = 0
     total_commands = 0
+
+    # Mantém a distância entre linhas independente
+    # da distância entre pontos na mesma linha.
+    row_spacing = min(
+        DEFAULT_ROW_SPACING_MM,
+        spacing_mm,
+    )
+
+    stitch_spacing = DEFAULT_STITCH_SPACING_MM
 
     for color, polygons in by_color.items():
         color_commands = []
@@ -235,13 +240,14 @@ def build_stitch_plan(
                 _add_outline(
                     color_commands,
                     poly,
-                    spacing_mm,
+                    stitch_spacing,
                 )
             else:
                 _add_fill(
                     color_commands,
                     poly,
-                    spacing_mm,
+                    row_spacing,
+                    stitch_spacing,
                 )
 
             total_commands += len(color_commands)
@@ -249,7 +255,7 @@ def build_stitch_plan(
             if total_commands > MAX_TOTAL_STITCHES:
                 raise ValueError(
                     "O desenho gerou comandos demais. "
-                    "Reduza as dimensões ou simplifique o desenho."
+                    "Simplifique o desenho."
                 )
 
         if color_commands:
@@ -275,4 +281,3 @@ def build_stitch_plan(
         "width_mm": width_mm,
         "height_mm": height_mm,
     }
-
