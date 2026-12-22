@@ -132,13 +132,14 @@ def _quantize_foreground(lab, foreground_mask, color_count):
     return labels, palette_rgb
 
 
+
 def preprocess_image(
     raw: bytes,
     width_mm: float,
     height_mm: float,
     color_count: int
 ) -> dict:
-    """Prepara a imagem, identifica o fundo e reduz as cores."""
+    """Prepara a imagem preservando sua proporção original."""
 
     if not raw:
         raise ValueError("Imagem vazia.")
@@ -149,7 +150,11 @@ def preprocess_image(
     if width_mm <= 0 or height_mm <= 0:
         raise ValueError("Dimensões inválidas.")
 
-    if not isinstance(color_count, int) or not 1 <= color_count <= 15:
+    if (
+        isinstance(color_count, bool)
+        or not isinstance(color_count, int)
+        or not 1 <= color_count <= 15
+    ):
         raise ValueError("Quantidade de cores inválida.")
 
     try:
@@ -187,16 +192,28 @@ def preprocess_image(
             "Arquivo PNG ou JPEG inválido."
         ) from exc
 
-    rgb = np.asarray(
-        rgb_image,
-        dtype=np.uint8
-    )
+    rgb = np.asarray(rgb_image, dtype=np.uint8)
 
     if rgb.ndim != 3 or rgb.shape[2] != 3:
         raise ValueError("Imagem RGB inválida.")
 
     if not np.any(alpha_mask):
         raise ValueError("A imagem está totalmente transparente.")
+
+    # Calcula o tamanho físico sem deformar a imagem.
+    pixel_height, pixel_width = rgb.shape[:2]
+
+    scale = min(
+        width_mm / pixel_width,
+        height_mm / pixel_height
+    )
+
+    actual_width = pixel_width * scale
+    actual_height = pixel_height * scale
+
+    # Mantém o desenho centralizado na área selecionada.
+    offset_x_mm = (width_mm - actual_width) / 2
+    offset_y_mm = (height_mm - actual_height) / 2
 
     lab = cv2.cvtColor(
         rgb,
@@ -236,8 +253,10 @@ def preprocess_image(
         "palette_rgb": palette_rgb,
         "foreground_mask": foreground_mask,
         "background_mask": background_mask,
-        "pixel_width": int(rgb.shape[1]),
-        "pixel_height": int(rgb.shape[0]),
-        "width_mm": float(width_mm),
-        "height_mm": float(height_mm),
+        "pixel_width": int(pixel_width),
+        "pixel_height": int(pixel_height),
+        "width_mm": float(actual_width),
+        "height_mm": float(actual_height),
+        "offset_x_mm": float(offset_x_mm),
+        "offset_y_mm": float(offset_y_mm),
     }
