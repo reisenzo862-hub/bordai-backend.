@@ -10,11 +10,10 @@ from typing import Optional
 import pyembroidery
 from fastapi import FastAPI, File, Form, HTTPException, UploadFile
 from fastapi.responses import Response
-
-from pipeline.preprocess import preprocess_image
-from pipeline.contours import extract_regions
-from pipeline.stitches import build_stitch_plan
-from pipeline.pes_exporter import export_and_validate_pes
+from preprocess import preprocess_image
+from contours import extract_regions
+from stitches import build_stitch_plan
+from pes_exporter import export_and_validate_pes
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger("bordai")
