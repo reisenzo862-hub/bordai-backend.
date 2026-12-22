@@ -8,6 +8,10 @@ from shapely.geometry import Polygon
 MIN_REGION_AREA_MM2 = 0.15
 MAX_REGIONS_PER_COLOR = 250
 
+# Suavização experimental
+BLUR_KERNEL = (3, 3)
+BLUR_SIGMA = 0.7
+
 
 def _contour_to_ring(contour, sx, sy, epsilon_px):
     approx = cv2.approxPolyDP(
@@ -25,6 +29,23 @@ def _contour_to_ring(contour, sx, sy, epsilon_px):
     ]
 
     return points if len(points) >= 3 else None
+
+
+def _smooth_mask(mask):
+    blurred = cv2.GaussianBlur(
+        mask,
+        BLUR_KERNEL,
+        BLUR_SIGMA
+    )
+
+    _, smoothed = cv2.threshold(
+        blurred,
+        127,
+        255,
+        cv2.THRESH_BINARY
+    )
+
+    return smoothed
 
 
 def _extract_polygons(mask, sx, sy, epsilon):
@@ -102,7 +123,7 @@ def _extract_polygons(mask, sx, sy, epsilon):
 
 
 def extract_regions(normalized: dict) -> list[dict]:
-    """Extrai regiões coloridas respeitando a máscara de fundo."""
+    """Extrai regiões coloridas com suavização leve."""
 
     labels = normalized["labels"]
     palette = normalized["palette_rgb"]
@@ -113,8 +134,8 @@ def extract_regions(normalized: dict) -> list[dict]:
     sy = normalized["height_mm"] / max(h, 1)
 
     epsilon = max(
-        0.35,
-        min(w, h) * 0.001
+        0.25,
+        min(w, h) * 0.0005
     )
 
     foreground = normalized.get("foreground_mask")
@@ -145,14 +166,8 @@ def extract_regions(normalized: dict) -> list[dict]:
         if not np.any(mask):
             continue
 
-        # Remove ruído isolado sem eliminar detalhes pequenos.
-        kernel = np.ones((2, 2), np.uint8)
-
-        mask = cv2.morphologyEx(
-            mask,
-            cv2.MORPH_OPEN,
-            kernel
-        )
+        # Suaviza discretamente os degraus dos pixels.
+        mask = _smooth_mask(mask)
 
         polygons = _extract_polygons(
             mask,
@@ -167,9 +182,7 @@ def extract_regions(normalized: dict) -> list[dict]:
 
             regions.append({
                 "geometry": polygon,
-                "color": tuple(
-                    int(v) for v in rgb
-                ),
+                "color": tuple(int(v) for v in rgb),
                 "color_index": color_index
             })
 
@@ -179,4 +192,3 @@ def extract_regions(normalized: dict) -> list[dict]:
                 break
 
     return regions
-
