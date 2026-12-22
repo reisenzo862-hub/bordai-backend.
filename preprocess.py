@@ -54,10 +54,7 @@ def _detect_background(lab, alpha_mask):
         components[:, -1]
     ]))
 
-    background = np.zeros(
-        (h, w),
-        dtype=bool
-    )
+    background = np.zeros((h, w), dtype=bool)
 
     for label in border_labels:
         if label != 0:
@@ -132,7 +129,6 @@ def _quantize_foreground(lab, foreground_mask, color_count):
     return labels, palette_rgb
 
 
-
 def preprocess_image(
     raw: bytes,
     width_mm: float,
@@ -200,7 +196,6 @@ def preprocess_image(
     if not np.any(alpha_mask):
         raise ValueError("A imagem está totalmente transparente.")
 
-    # Calcula o tamanho físico sem deformar a imagem.
     pixel_height, pixel_width = rgb.shape[:2]
 
     scale = min(
@@ -211,7 +206,6 @@ def preprocess_image(
     actual_width = pixel_width * scale
     actual_height = pixel_height * scale
 
-    # Mantém o desenho centralizado na área selecionada.
     offset_x_mm = (width_mm - actual_width) / 2
     offset_y_mm = (height_mm - actual_height) / 2
 
@@ -255,8 +249,13 @@ def preprocess_image(
         "background_mask": background_mask,
         "pixel_width": int(pixel_width),
         "pixel_height": int(pixel_height),
-        "width_mm": float(actual_width),
-        "height_mm": float(actual_height),
+
+        "width_mm": float(width_mm),
+        "height_mm": float(height_mm),
+
+        "content_width_mm": float(actual_width),
+        "content_height_mm": float(actual_height),
+
         "offset_x_mm": float(offset_x_mm),
         "offset_y_mm": float(offset_y_mm),
     }
