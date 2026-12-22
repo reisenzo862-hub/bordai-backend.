@@ -23,7 +23,7 @@ def _distance(a, b):
 
 
 def _validate_point(point, width_mm, height_mm):
-    x, y = point
+    x, y = float(point[0]), float(point[1])
 
     if not math.isfinite(x) or not math.isfinite(y):
         raise ValueError("Coordenada inválida.")
@@ -34,13 +34,11 @@ def _validate_point(point, width_mm, height_mm):
         or x > width_mm + COORDINATE_TOLERANCE
         or y > height_mm + COORDINATE_TOLERANCE
     ):
-        raise ValueError(
-            "Uma região ultrapassou as dimensões do bordado."
-        )
+        raise ValueError("Ponto fora da área do bordado.")
 
     return (
-        min(max(float(x), 0.0), width_mm),
-        min(max(float(y), 0.0), height_mm),
+        min(max(x, 0.0), width_mm),
+        min(max(y, 0.0), height_mm),
     )
 
 
@@ -50,10 +48,7 @@ def _split_segment(a, b):
     if length <= 0:
         return []
 
-    pieces = max(
-        1,
-        math.ceil(length / MAX_STITCH_MM)
-    )
+    pieces = max(1, math.ceil(length / MAX_STITCH_MM))
 
     return [
         (
@@ -78,14 +73,10 @@ def _ring_points(ring, spacing):
         if length <= 0:
             continue
 
-        count = max(
-            1,
-            math.ceil(length / spacing)
-        )
+        count = max(1, math.ceil(length / spacing))
 
         for i in range(1, count + 1):
             t = i / count
-
             result.append((
                 a[0] + (b[0] - a[0]) * t,
                 a[1] + (b[1] - a[1]) * t,
@@ -110,26 +101,16 @@ def _get_scanline_segments(poly, y):
     if clipped.geom_type == "LineString":
         segments = [clipped]
 
-    elif clipped.geom_type in (
-        "MultiLineString",
-        "GeometryCollection",
-    ):
+    elif clipped.geom_type in ("MultiLineString", "GeometryCollection"):
         segments = [
-            geometry
-            for geometry in clipped.geoms
-            if (
-                geometry.geom_type == "LineString"
-                and geometry.length > 0
-            )
+            item for item in clipped.geoms
+            if item.geom_type == "LineString" and item.length > 0
         ]
 
     else:
         segments = []
 
-    return sorted(
-        segments,
-        key=lambda geometry: geometry.bounds[0]
-    )
+    return sorted(segments, key=lambda item: item.bounds[0])
 
 
 def _scanline_points(poly, row_spacing, stitch_spacing):
@@ -153,28 +134,21 @@ def _scanline_points(poly, row_spacing, stitch_spacing):
             if len(coords) < 2:
                 continue
 
-            a = coords[0]
-            b = coords[-1]
-
+            a, b = coords[0], coords[-1]
             length = _distance(a, b)
 
             if length <= 0:
                 continue
 
-            count = max(
-                1,
-                math.ceil(length / stitch_spacing)
-            )
+            count = max(1, math.ceil(length / stitch_spacing))
 
-            points = []
-
-            for i in range(count + 1):
-                t = i / count
-
-                points.append((
-                    a[0] + (b[0] - a[0]) * t,
-                    a[1] + (b[1] - a[1]) * t,
-                ))
+            points = [
+                (
+                    a[0] + (b[0] - a[0]) * i / count,
+                    a[1] + (b[1] - a[1]) * i / count,
+                )
+                for i in range(count + 1)
+            ]
 
             yield points
 
@@ -188,11 +162,7 @@ def _add_stitch(commands, a, b):
 
 
 def _add_fill(commands, poly, row_spacing, stitch_spacing):
-    for points in _scanline_points(
-        poly,
-        row_spacing,
-        stitch_spacing,
-    ):
+    for points in _scanline_points(poly, row_spacing, stitch_spacing):
         if len(points) < 2:
             continue
 
@@ -206,9 +176,7 @@ def _add_fill(commands, poly, row_spacing, stitch_spacing):
 
 
 def _add_outline(commands, poly, spacing):
-    rings = [poly.exterior, *poly.interiors]
-
-    for ring in rings:
+    for ring in [poly.exterior, *poly.interiors]:
         points = _ring_points(ring, spacing)
 
         if len(points) < 2:
@@ -225,22 +193,20 @@ def _add_outline(commands, poly, spacing):
 
 def _validate_polygon(poly, width_mm, height_mm):
     if poly.is_empty:
-        return None
+        return []
 
     if not poly.is_valid:
         poly = poly.buffer(0)
 
     if poly.is_empty:
-        return None
+        return []
 
     if poly.geom_type == "Polygon":
         polygons = [poly]
-
     elif poly.geom_type == "MultiPolygon":
         polygons = list(poly.geoms)
-
     else:
-        return None
+        return []
 
     result = []
 
@@ -256,9 +222,7 @@ def _validate_polygon(poly, width_mm, height_mm):
             or maxx > width_mm + COORDINATE_TOLERANCE
             or maxy > height_mm + COORDINATE_TOLERANCE
         ):
-            raise ValueError(
-                "Região fora da área configurada."
-            )
+            raise ValueError("Região fora da área configurada.")
 
         result.append(polygon)
 
@@ -273,6 +237,10 @@ def build_stitch_plan(
     spacing_mm: float,
 ) -> dict:
 
+    width_mm = float(width_mm)
+    height_mm = float(height_mm)
+    spacing_mm = float(spacing_mm)
+
     if (
         not math.isfinite(width_mm)
         or not math.isfinite(height_mm)
@@ -284,25 +252,13 @@ def build_stitch_plan(
     if not math.isfinite(spacing_mm):
         raise ValueError("Espaçamento inválido.")
 
-    if not (
-        MIN_ROW_SPACING_MM
-        <= spacing_mm
-        <= MAX_ROW_SPACING_MM
-    ):
-        raise ValueError(
-            "O espaçamento deve ficar entre 0,4 e 5,0 mm."
-        )
+    if not MIN_ROW_SPACING_MM <= spacing_mm <= MAX_ROW_SPACING_MM:
+        raise ValueError("Espaçamento deve ficar entre 0,4 e 5,0 mm.")
 
     stitch_type = stitch_type.upper().strip()
 
-    if stitch_type == "ZIGZAG":
-        raise ValueError(
-            "O modo ZIGZAG ainda não está implementado. "
-            "Use FILL ou STRAIGHT."
-        )
-
     if stitch_type not in ("FILL", "STRAIGHT"):
-        raise ValueError("Tipo de costura não suportado.")
+        raise ValueError("Use FILL ou STRAIGHT.")
 
     if not regions:
         raise ValueError("Nenhuma região foi fornecida.")
@@ -310,84 +266,65 @@ def build_stitch_plan(
     by_color = {}
 
     for region in regions:
-        color = region["color"]
-        geometry = region["geometry"]
+        color = tuple(region["color"])
 
         if len(color) != 3:
             raise ValueError("Cor inválida.")
 
         polygons = _validate_polygon(
-            geometry,
+            region["geometry"],
             width_mm,
-            height_mm
+            height_mm,
         )
 
         if polygons:
-            by_color.setdefault(
-                tuple(color), []
-            ).extend(polygons)
+            by_color.setdefault(color, []).extend(polygons)
 
     color_blocks = []
     total_stitches = 0
     total_commands = 0
 
-    # O campo spacing_mm controla a distância entre linhas.
-    row_spacing = spacing_mm
-    stitch_spacing = DEFAULT_STITCH_SPACING_MM
-
     for color, polygons in by_color.items():
-        color_commands = []
+        commands = []
 
-        for poly in polygons:
+        for polygon in polygons:
             if stitch_type == "STRAIGHT":
-                _add_outline(
-                    color_commands,
-                    poly,
-                    OUTLINE_SPACING_MM,
-                )
+                _add_outline(commands, polygon, OUTLINE_SPACING_MM)
             else:
                 _add_fill(
-                    color_commands,
-                    poly,
-                    row_spacing,
-                    stitch_spacing,
+                    commands,
+                    polygon,
+                    spacing_mm,
+                    DEFAULT_STITCH_SPACING_MM,
                 )
 
-            if len(color_commands) > MAX_TOTAL_COMMANDS:
-                raise ValueError(
-                    "O bordado ultrapassou o limite de comandos."
-                )
+            if len(commands) > MAX_TOTAL_COMMANDS:
+                raise ValueError("Limite de comandos ultrapassado.")
 
-        if color_commands:
-            for operation, point in color_commands:
-                _validate_point(
-                    point,
-                    width_mm,
-                    height_mm
-                )
+        validated_commands = []
 
-            stitch_count = sum(
-                1
-                for operation, _ in color_commands
-                if operation == "STITCH"
-            )
+        for operation, point in commands:
+            point = _validate_point(point, width_mm, height_mm)
+            validated_commands.append((operation, point))
 
-            total_stitches += stitch_count
-            total_commands += len(color_commands)
+        stitch_count = sum(
+            operation == "STITCH"
+            for operation, _ in validated_commands
+        )
 
-            if total_stitches > MAX_TOTAL_STITCHES:
-                raise ValueError(
-                    "O desenho ultrapassou o limite de pontos."
-                )
+        total_stitches += stitch_count
+        total_commands += len(validated_commands)
 
-            if total_commands > MAX_TOTAL_COMMANDS:
-                raise ValueError(
-                    "O desenho ultrapassou o limite de comandos."
-                )
+        if total_stitches > MAX_TOTAL_STITCHES:
+            raise ValueError("Limite de costuras ultrapassado.")
 
+        if total_commands > MAX_TOTAL_COMMANDS:
+            raise ValueError("Limite de comandos ultrapassado.")
+
+        if validated_commands:
             color_blocks.append({
                 "color": color,
-                "commands": color_commands,
+                "commands": validated_commands,
             })
 
     if not color_blocks:
