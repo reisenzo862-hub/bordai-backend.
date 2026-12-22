@@ -182,4 +182,3 @@ def preprocess_image(
         "width_mm": float(width_mm),
         "height_mm": float(height_mm),
     }
-
