@@ -3,7 +3,9 @@ from __future__ import annotations
 
 import math
 
+from shapely import affinity
 from shapely.geometry import LineString, Polygon, MultiPolygon
+from shapely.ops import unary_union
 
 MAX_STITCH_MM = 4.0
 MAX_TOTAL_STITCHES = 90000
@@ -13,7 +15,7 @@ MIN_ROW_SPACING_MM = 0.4
 MAX_ROW_SPACING_MM = 5.0
 
 DEFAULT_STITCH_SPACING_MM = 2.0
-OUTLINE_SPACING_MM = 1.5
+OUTLINE_SPACING_MM = 1.0
 
 COORDINATE_TOLERANCE = 0.05
 
@@ -85,6 +87,11 @@ def _ring_points(ring, spacing):
     return result
 
 
+def _add_stitch(commands, a, b):
+    for point in _split_segment(a, b):
+        commands.append(("STITCH", point))
+
+
 def _get_scanline_segments(poly, y):
     minx, _, maxx, _ = poly.bounds
 
@@ -101,16 +108,23 @@ def _get_scanline_segments(poly, y):
     if clipped.geom_type == "LineString":
         segments = [clipped]
 
-    elif clipped.geom_type in ("MultiLineString", "GeometryCollection"):
+    elif clipped.geom_type in (
+        "MultiLineString",
+        "GeometryCollection",
+    ):
         segments = [
             item for item in clipped.geoms
-            if item.geom_type == "LineString" and item.length > 0
+            if item.geom_type == "LineString"
+            and item.length > 0
         ]
 
     else:
         segments = []
 
-    return sorted(segments, key=lambda item: item.bounds[0])
+    return sorted(
+        segments,
+        key=lambda item: item.bounds[0],
+    )
 
 
 def _scanline_points(poly, row_spacing, stitch_spacing):
@@ -140,7 +154,10 @@ def _scanline_points(poly, row_spacing, stitch_spacing):
             if length <= 0:
                 continue
 
-            count = max(1, math.ceil(length / stitch_spacing))
+            count = max(
+                1,
+                math.ceil(length / stitch_spacing),
+            )
 
             points = [
                 (
@@ -156,21 +173,60 @@ def _scanline_points(poly, row_spacing, stitch_spacing):
         y += row_spacing
 
 
-def _add_stitch(commands, a, b):
-    for point in _split_segment(a, b):
-        commands.append(("STITCH", point))
-
-
 def _add_fill(commands, poly, row_spacing, stitch_spacing):
-    for points in _scanline_points(poly, row_spacing, stitch_spacing):
+    # Calcula a orientação principal da região.
+    rectangle = poly.minimum_rotated_rectangle
+    coords = list(rectangle.exterior.coords)
+
+    edges = []
+
+    for a, b in zip(coords, coords[1:]):
+        length = _distance(a, b)
+
+        if length > 0:
+            edges.append((length, a, b))
+
+    if not edges:
+        return
+
+    _, a, b = max(edges, key=lambda edge: edge[0])
+
+    angle = math.degrees(
+        math.atan2(b[1] - a[1], b[0] - a[0])
+    )
+
+    center = poly.centroid
+
+    # Rotaciona a região para preencher conforme sua orientação.
+    rotated = affinity.rotate(
+        poly,
+        -angle,
+        origin=(center.x, center.y),
+    )
+
+    for points in _scanline_points(
+        rotated,
+        row_spacing,
+        stitch_spacing,
+    ):
         if len(points) < 2:
             continue
 
-        commands.append(("JUMP", points[0]))
+        original_points = [
+            affinity.rotate(
+                # Ponto representado por uma geometria mínima.
+                LineString([point, point]),
+                angle,
+                origin=(center.x, center.y),
+            ).coords[0]
+            for point in points
+        ]
 
-        last = points[0]
+        commands.append(("JUMP", original_points[0]))
 
-        for point in points[1:]:
+        last = original_points[0]
+
+        for point in original_points[1:]:
             _add_stitch(commands, last, point)
             last = point
 
@@ -203,8 +259,10 @@ def _validate_polygon(poly, width_mm, height_mm):
 
     if poly.geom_type == "Polygon":
         polygons = [poly]
+
     elif poly.geom_type == "MultiPolygon":
         polygons = list(poly.geoms)
+
     else:
         return []
 
@@ -289,7 +347,11 @@ def build_stitch_plan(
 
         for polygon in polygons:
             if stitch_type == "STRAIGHT":
-                _add_outline(commands, polygon, OUTLINE_SPACING_MM)
+                _add_outline(
+                    commands,
+                    polygon,
+                    OUTLINE_SPACING_MM,
+                )
             else:
                 _add_fill(
                     commands,
@@ -304,7 +366,12 @@ def build_stitch_plan(
         validated_commands = []
 
         for operation, point in commands:
-            point = _validate_point(point, width_mm, height_mm)
+            point = _validate_point(
+                point,
+                width_mm,
+                height_mm,
+            )
+
             validated_commands.append((operation, point))
 
         stitch_count = sum(
