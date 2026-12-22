@@ -22,7 +22,7 @@ logger = logging.getLogger("bordai")
 app = FastAPI(
     title="BordAI API",
     description="Backend experimental de conversão de imagens em bordados PES.",
-    version="1.0.0",
+    version="1.1.0",
 )
 
 MAX_UPLOAD_BYTES = 10 * 1024 * 1024
@@ -34,7 +34,6 @@ ALLOWED_TYPES = {
 
 ALLOWED_STITCH_TYPES = {
     "STRAIGHT",
-    "ZIGZAG",
     "FILL",
 }
 
@@ -51,6 +50,21 @@ def safe_filename(filename: Optional[str]) -> str:
     name = os.path.splitext(filename or "bordai")[0]
     name = re.sub(r"[^a-zA-Z0-9_-]", "_", name)
     return name[:40] or "bordai"
+
+
+def validate_image_signature(raw: bytes, content_type: str) -> None:
+    if content_type == "image/png":
+        valid = raw.startswith(b"\x89PNG\r\n\x1a\n")
+    elif content_type == "image/jpeg":
+        valid = raw.startswith(b"\xff\xd8\xff")
+    else:
+        valid = False
+
+    if not valid:
+        raise HTTPException(
+            status_code=415,
+            detail="O conteúdo do arquivo não corresponde ao formato informado."
+        )
 
 
 @app.get("/")
@@ -117,10 +131,13 @@ async def convert_image(
     if stitch_type not in ALLOWED_STITCH_TYPES:
         raise HTTPException(
             status_code=422,
-            detail="Tipo de costura inválido."
+            detail="Tipo de costura inválido. Use FILL ou STRAIGHT."
         )
 
-    raw = await image.read(MAX_UPLOAD_BYTES + 1)
+    try:
+        raw = await image.read(MAX_UPLOAD_BYTES + 1)
+    finally:
+        await image.close()
 
     if not raw:
         raise HTTPException(
@@ -133,6 +150,8 @@ async def convert_image(
             status_code=413,
             detail="Imagem maior que o limite de 10 MB."
         )
+
+    validate_image_signature(raw, image.content_type)
 
     try:
         normalized = preprocess_image(
@@ -173,14 +192,18 @@ async def convert_image(
     except HTTPException:
         raise
 
-    except Exception as exc:
-        logger.exception("Falha na conversão")
+    except ValueError as exc:
+        logger.warning("Conversão não concluída: %s", exc)
         raise HTTPException(
             status_code=422,
-            detail=(
-                "Não foi possível converter a imagem: "
-                f"{str(exc)[:240]}"
-            )
+            detail=f"Não foi possível converter a imagem: {str(exc)[:240]}"
+        ) from exc
+
+    except Exception as exc:
+        logger.exception("Falha inesperada na conversão")
+        raise HTTPException(
+            status_code=500,
+            detail="Erro interno durante a conversão da imagem."
         ) from exc
 
     filename = f"{safe_filename(image.filename)}.pes"
@@ -191,7 +214,7 @@ async def convert_image(
         "X-PES-Color-Count": str(plan["color_count"]),
         "X-PES-Width-Mm": str(actual_width),
         "X-PES-Height-Mm": str(actual_height),
-        "X-Backend-Engine": "bordai-1.0-experimental",
+        "X-Backend-Engine": "bordai-1.1-experimental",
     }
 
     return Response(
