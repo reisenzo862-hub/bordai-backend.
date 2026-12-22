@@ -3,55 +3,83 @@ from __future__ import annotations
 
 import cv2
 import numpy as np
-from shapely.geometry import Polygon
 
-MIN_REGION_AREA_MM2 = 0.15
-MAX_REGIONS_PER_COLOR = 250
+from shapely.geometry import Polygon, MultiPolygon, GeometryCollection
 
-# Suavização experimental
-BLUR_KERNEL = (3, 3)
-BLUR_SIGMA = 0.7
+MIN_REGION_AREA_MM2 = 0.10
+MAX_REGIONS_PER_COLOR = 400
+
+MIN_CONTOUR_POINTS = 3
+CONTOUR_EPSILON = 0.35
 
 
-def _contour_to_ring(contour, sx, sy, epsilon_px):
+def _contour_to_ring(contour, sx, sy):
     approx = cv2.approxPolyDP(
         contour,
-        epsilon_px,
+        CONTOUR_EPSILON,
         True
     )
 
     points = [
         (
-            float(p[0][0]) * sx,
-            float(p[0][1]) * sy
+            float(point[0][0]) * sx,
+            float(point[0][1]) * sy
         )
-        for p in approx
+        for point in approx
     ]
 
-    return points if len(points) >= 3 else None
+    if len(points) < MIN_CONTOUR_POINTS:
+        return None
+
+    return points
 
 
-def _smooth_mask(mask):
-    blurred = cv2.GaussianBlur(
-        mask,
-        BLUR_KERNEL,
-        BLUR_SIGMA
-    )
+def _get_depth(index, hierarchy):
+    depth = 0
+    parent = hierarchy[index][3]
 
-    _, smoothed = cv2.threshold(
-        blurred,
-        127,
-        255,
-        cv2.THRESH_BINARY
-    )
+    while parent != -1:
+        depth += 1
+        parent = hierarchy[parent][3]
 
-    return smoothed
+    return depth
 
 
-def _extract_polygons(mask, sx, sy, epsilon):
+def _repair_geometry(geometry):
+    if geometry.is_empty:
+        return None
+
+    if not geometry.is_valid:
+        geometry = geometry.buffer(0)
+
+    if geometry.is_empty:
+        return None
+
+    return geometry
+
+
+def _get_polygons(geometry):
+    if geometry.geom_type == "Polygon":
+        return [geometry]
+
+    if geometry.geom_type in (
+        "MultiPolygon",
+        "GeometryCollection"
+    ):
+        result = []
+
+        for item in geometry.geoms:
+            result.extend(_get_polygons(item))
+
+        return result
+
+    return []
+
+
+def _extract_polygons(mask, sx, sy):
     contours, hierarchy = cv2.findContours(
         mask,
-        cv2.RETR_CCOMP,
+        cv2.RETR_TREE,
         cv2.CHAIN_APPROX_SIMPLE
     )
 
@@ -61,54 +89,57 @@ def _extract_polygons(mask, sx, sy, epsilon):
     hierarchy = hierarchy[0]
     polygons = []
 
-    for idx, contour in enumerate(contours):
+    for index, contour in enumerate(contours):
 
-        if hierarchy[idx][3] != -1:
+        depth = _get_depth(index, hierarchy)
+
+        # Contornos de profundidade par representam regiões.
+        if depth % 2 != 0:
             continue
 
         outer = _contour_to_ring(
             contour,
             sx,
-            sy,
-            epsilon
+            sy
         )
 
-        if not outer:
+        if outer is None:
             continue
 
         holes = []
-        child = hierarchy[idx][2]
+        child = hierarchy[index][2]
 
         while child != -1:
-            ring = _contour_to_ring(
-                contours[child],
-                sx,
-                sy,
-                epsilon
+            child_depth = _get_depth(
+                child,
+                hierarchy
             )
 
-            if ring:
-                holes.append(ring)
+            if child_depth == depth + 1:
+                hole = _contour_to_ring(
+                    contours[child],
+                    sx,
+                    sy
+                )
+
+                if hole is not None:
+                    holes.append(hole)
 
             child = hierarchy[child][0]
 
         try:
-            polygon = Polygon(outer, holes)
+            polygon = Polygon(
+                outer,
+                holes
+            )
 
-            if not polygon.is_valid:
-                polygon = polygon.buffer(0)
+            polygon = _repair_geometry(polygon)
 
-            if polygon.is_empty:
+            if polygon is None:
                 continue
 
-            if polygon.geom_type == "Polygon":
-                geometries = [polygon]
-            elif polygon.geom_type == "MultiPolygon":
-                geometries = list(polygon.geoms)
-            else:
-                continue
+            for geometry in _get_polygons(polygon):
 
-            for geometry in geometries:
                 if (
                     geometry.is_valid
                     and not geometry.is_empty
@@ -123,20 +154,27 @@ def _extract_polygons(mask, sx, sy, epsilon):
 
 
 def extract_regions(normalized: dict) -> list[dict]:
-    """Extrai regiões coloridas com suavização leve."""
+    """Extrai regiões coloridas e preserva contornos internos."""
 
     labels = normalized["labels"]
     palette = normalized["palette_rgb"]
 
+    if labels.ndim != 2:
+        raise ValueError("Mapa de cores inválido.")
+
     h, w = labels.shape
 
-    sx = normalized["width_mm"] / max(w, 1)
-    sy = normalized["height_mm"] / max(h, 1)
+    if h < 2 or w < 2:
+        raise ValueError("Imagem muito pequena.")
 
-    epsilon = max(
-        0.25,
-        min(w, h) * 0.0005
-    )
+    width_mm = float(normalized["width_mm"])
+    height_mm = float(normalized["height_mm"])
+
+    if width_mm <= 0 or height_mm <= 0:
+        raise ValueError("Dimensões inválidas.")
+
+    sx = width_mm / w
+    sy = height_mm / h
 
     foreground = normalized.get("foreground_mask")
 
@@ -145,6 +183,9 @@ def extract_regions(normalized: dict) -> list[dict]:
             (h, w),
             dtype=np.uint8
         )
+
+    if foreground.shape != labels.shape:
+        raise ValueError("Máscara de primeiro plano incompatível.")
 
     foreground = (
         foreground > 0
@@ -166,14 +207,15 @@ def extract_regions(normalized: dict) -> list[dict]:
         if not np.any(mask):
             continue
 
-        # Suaviza discretamente os degraus dos pixels.
-        mask = _smooth_mask(mask)
-
         polygons = _extract_polygons(
             mask,
             sx,
-            sy,
-            epsilon
+            sy
+        )
+
+        polygons.sort(
+            key=lambda polygon: polygon.area,
+            reverse=True
         )
 
         added = 0
@@ -182,7 +224,9 @@ def extract_regions(normalized: dict) -> list[dict]:
 
             regions.append({
                 "geometry": polygon,
-                "color": tuple(int(v) for v in rgb),
+                "color": tuple(
+                    int(value) for value in rgb
+                ),
                 "color_index": color_index
             })
 
@@ -190,5 +234,10 @@ def extract_regions(normalized: dict) -> list[dict]:
 
             if added >= MAX_REGIONS_PER_COLOR:
                 break
+
+    if not regions:
+        raise ValueError(
+            "Nenhuma região válida foi encontrada."
+        )
 
     return regions
