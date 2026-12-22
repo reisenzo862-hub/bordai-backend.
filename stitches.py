@@ -7,7 +7,6 @@ from shapely.geometry import LineString
 MAX_STITCH_MM = 4.0
 MAX_TOTAL_STITCHES = 90000
 
-# Configurações experimentais
 MIN_ROW_SPACING_MM = 0.4
 DEFAULT_ROW_SPACING_MM = 0.4
 DEFAULT_STITCH_SPACING_MM = 2.0
@@ -20,7 +19,7 @@ def _distance(a, b):
 def _split_segment(a, b, max_len=MAX_STITCH_MM):
     length = _distance(a, b)
 
-    if length == 0:
+    if length <= 0:
         return []
 
     pieces = max(1, math.ceil(length / max_len))
@@ -41,13 +40,14 @@ def _ring_points(ring, spacing):
     for a, b in zip(coords, coords[1:]):
         length = _distance(a, b)
 
-        if length == 0:
+        if length <= 0:
             continue
 
         count = max(1, math.ceil(length / spacing))
 
         for i in range(1, count + 1):
             t = i / count
+
             result.append((
                 a[0] + (b[0] - a[0]) * t,
                 a[1] + (b[1] - a[1]) * t,
@@ -118,6 +118,7 @@ def _scanline_points(poly, row_spacing, stitch_spacing):
 
             for i in range(count + 1):
                 t = i / count
+
                 points.append((
                     a[0] + (b[0] - a[0]) * t,
                     a[1] + (b[1] - a[1]) * t,
@@ -143,7 +144,6 @@ def _add_fill(commands, poly, row_spacing, stitch_spacing):
         if len(points) < 2:
             continue
 
-        # Não costura através de áreas vazias.
         commands.append(("JUMP", points[0]))
 
         last = points[0]
@@ -179,8 +179,16 @@ def build_stitch_plan(
     spacing_mm: float,
 ) -> dict:
 
-    if width_mm <= 0 or height_mm <= 0:
+    if (
+        not math.isfinite(width_mm)
+        or not math.isfinite(height_mm)
+        or width_mm <= 0
+        or height_mm <= 0
+    ):
         raise ValueError("Dimensões inválidas.")
+
+    if not math.isfinite(spacing_mm):
+        raise ValueError("Espaçamento inválido.")
 
     if spacing_mm < MIN_ROW_SPACING_MM:
         raise ValueError(
@@ -203,8 +211,10 @@ def build_stitch_plan(
 
         if geometry.geom_type == "Polygon":
             polygons = [geometry]
+
         elif geometry.geom_type == "MultiPolygon":
             polygons = list(geometry.geoms)
+
         else:
             continue
 
@@ -217,11 +227,11 @@ def build_stitch_plan(
     total_stitches = 0
     total_commands = 0
 
-    # Mantém a distância entre linhas independente
-    # da distância entre pontos na mesma linha.
-    row_spacing = min(
-        DEFAULT_ROW_SPACING_MM,
-        spacing_mm,
+    # Espaçamento entre linhas independente
+    # do espaçamento dos pontos.
+    row_spacing = max(
+        MIN_ROW_SPACING_MM,
+        min(spacing_mm, DEFAULT_ROW_SPACING_MM),
     )
 
     stitch_spacing = DEFAULT_STITCH_SPACING_MM
@@ -235,6 +245,8 @@ def build_stitch_plan(
 
             if poly.is_empty or poly.geom_type != "Polygon":
                 continue
+
+            previous_count = len(color_commands)
 
             if stitch_type == "STRAIGHT":
                 _add_outline(
@@ -250,7 +262,12 @@ def build_stitch_plan(
                     stitch_spacing,
                 )
 
-            total_commands += len(color_commands)
+            # Conta somente os comandos novos.
+            new_commands = (
+                len(color_commands) - previous_count
+            )
+
+            total_commands += new_commands
 
             if total_commands > MAX_TOTAL_STITCHES:
                 raise ValueError(
@@ -270,9 +287,6 @@ def build_stitch_plan(
                 "color": color,
                 "commands": color_commands,
             })
-
-    if total_stitches > MAX_TOTAL_STITCHES:
-        raise ValueError("Limite de pontos excedido.")
 
     return {
         "color_blocks": color_blocks,
