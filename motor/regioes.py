@@ -40,8 +40,13 @@ def separar_regioes(mascara, px_por_mm):
             # separa o miolo largo dos traços finos que saem dele
             largo = (cv2.morphologyEx(m.astype(np.uint8), cv2.MORPH_OPEN, disco) > 0) & m
             fino = m & ~largo
-            tracos = [p for p in _partes(fino, px_por_mm, 4.0)]
-            if largo.any() and tracos:
+            # sobras de canto (curtas) ficam no miolo; só traço comprido vira satin
+            tracos = [p for p in _partes(fino, px_por_mm, 4.0) if skeletonize(p).sum() >= 10 * px_por_mm]
+            curtos = fino.copy()
+            for p in tracos:
+                curtos &= ~p
+            largo = largo | curtos
+            if largo.any() and fino.sum() > 0.25 * m.sum():
                 resto = largo.copy()
                 for p in tracos:
                     t = _medir(p, px_por_mm)

@@ -4,12 +4,15 @@
 <h1>BordAI</h1>
 <form id="f">
 Imagem<input type="file" name="image" accept="image/png,image/jpeg" required>
+Tamanho do bastidor
+<div style="display:flex;gap:8px"><button type="button" onclick="bast(100,100)">10×10</button><button type="button" onclick="bast(130,180)">13×18</button><button type="button" onclick="bast(160,260)">16×26</button></div>
 Largura máxima (mm)<input type="number" name="width_mm" value="100" min="10" max="180">
 Altura máxima (mm)<input type="number" name="height_mm" value="100" min="10" max="300">
 Máximo de cores<input type="number" name="color_count" value="6" min="1" max="12">
 <button>Gerar bordado</button></form>
 <p id="s"></p><img id="p" hidden><a id="d" class="b" download="bordado.pes" hidden>Baixar .pes</a>
 <script>
+function bast(w,h){f.width_mm.value=w;f.height_mm.value=h}
 f.onsubmit=async e=>{e.preventDefault();s.textContent="Gerando... pode levar um minuto.";p.hidden=d.hidden=true;
 try{const r=await fetch("/api/preview",{method:"POST",body:new FormData(f)});const j=await r.json();
 if(!r.ok)throw new Error(typeof j.detail=="string"?j.detail:"Dados inválidos.");

@@ -19,12 +19,31 @@ def ordenar(caminhos):
     return saida
 
 
+def emendar(caminhos, mascara, ppm):
+    """Une caminhos da BASE quando a ligação reta fica dentro da forma (o ponto de cima cobre)."""
+    saida = []
+    for c in caminhos:
+        if saida:
+            a, b = saida[-1][-1], c[0]
+            d = math.dist(a, b)
+            pts = [(a[0] + (b[0] - a[0]) * t / 40, a[1] + (b[1] - a[1]) * t / 40) for t in range(41)]
+            h, w = mascara.shape
+            if all(mascara[min(h - 1, max(0, int(y * ppm))), min(w - 1, max(0, int(x * ppm)))] for x, y in pts):
+                n = max(1, math.ceil(d / 3.0))
+                saida[-1] = saida[-1] + [(a[0] + (b[0] - a[0]) * i / n, a[1] + (b[1] - a[1]) * i / n)
+                                         for i in range(1, n)] + c
+                continue
+        saida.append(c)
+    return saida
+
+
 def converter(raw: bytes, largura_mm=100.0, altura_mm=100.0, max_cores=6,
               espacamento_mm=ESPACAMENTO_MM, remover_fundo=True):
     camadas, ppm = cores.preparar_imagem(raw, largura_mm, altura_mm, max_cores, remover_fundo)
-    blocos = []
+    blocos, contornos = [], []   # linhas finas vão por último, por cima dos preenchimentos
     for camada in camadas:
         bloco = Bloco(camada.cor)
+        finos = Bloco(camada.cor)
         for r in regioes.separar_regioes(camada.mascara, ppm):
             caminhos = []
             if r.tipo == "linha":
@@ -32,14 +51,17 @@ def converter(raw: bytes, largura_mm=100.0, altura_mm=100.0, max_cores=6,
             elif r.tipo == "satin":
                 topo = satin.satinar(r.mascara, ppm, espacamento_mm=espacamento_mm)
                 if topo:
-                    caminhos = ordenar(base.base_satin(r.mascara, ppm)) + ordenar(topo)
+                    caminhos = emendar(ordenar(base.base_satin(r.mascara, ppm)), r.mascara, ppm) + ordenar(topo)
             if not caminhos and r.tipo != "linha":
-                caminhos = ordenar(base.base_preenchimento(r.mascara, ppm, r.angulo)) + ordenar(preenchimento.preencher(
+                caminhos = emendar(ordenar(base.base_preenchimento(r.mascara, ppm, r.angulo)), r.mascara, ppm) + ordenar(preenchimento.preencher(
                     r.mascara, ppm, r.angulo, espacamento_mm=espacamento_mm))
             if caminhos:
-                bloco.grupos.append(Grupo(caminhos))
+                (finos if r.tipo == "linha" else bloco).grupos.append(Grupo(caminhos))
         if bloco.grupos:
             blocos.append(bloco)
+        if finos.grupos:
+            contornos.append(finos)
+    blocos += contornos
     if not blocos:
         raise ValueError("Não encontrei nada bordável na imagem.")
     comandos, paleta = sequencia.montar_comandos(blocos)
