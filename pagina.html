@@ -56,7 +56,7 @@ html{scroll-behavior:smooth;-webkit-tap-highlight-color:transparent}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style></head><body>
 <div id="lupa" hidden><button type="button">Fechar</button><img alt="Prévia ampliada"></div>
-<header><h1>BordAI</h1><p>Sua imagem vira bordado.</p></header>
+<header><h1>BordAI</h1><p>Feito para a Brother BP1530L.</p></header>
 <div class="seg abas" id="abas"><button type="button" class="on" data-m="imagem">Imagem</button><button type="button" data-m="nome">Nome</button><button type="button" data-m="ideia" hidden>Ideia (IA)</button></div>
 <form id="f">
 <div data-so="ideia" hidden>
@@ -87,8 +87,8 @@ html{scroll-behavior:smooth;-webkit-tap-highlight-color:transparent}
 <div style="display:grid;grid-template-columns:2fr 1fr;gap:8px"><select name="outline" id="contorno"><option value="fora" selected>Só por fora</option><option value="tudo">Também entre as cores</option><option value="nao">Sem contorno</option></select><input type="color" name="outline_color" value="#000000" aria-label="Cor do contorno"></div>
 <div style="margin-top:8px"><select name="outline_width" aria-label="Espessura do contorno"><option value="fino">Contorno fino</option><option value="medio" selected>Contorno médio</option><option value="grosso">Contorno grosso</option></select></div>
 <details><summary>Ajustes</summary>
-<label class="t">Largura máxima (mm)</label><input type="number" name="width_mm" value="100" min="10" max="180">
-<label class="t">Altura máxima (mm)</label><input type="number" name="height_mm" value="100" min="10" max="300">
+<label class="t">Largura máxima (mm)</label><input type="number" name="width_mm" value="100" min="10" max="160">
+<label class="t">Altura máxima (mm)</label><input type="number" name="height_mm" value="100" min="10" max="260">
 <label class="t">Girar (graus)</label><input type="number" name="rotate_deg" value="0" min="-15" max="15" step="0.1">
 <label class="chk"><input type="checkbox" name="hollow" value="true">Não bordar o branco (bom para nomes)</label>
 </details>

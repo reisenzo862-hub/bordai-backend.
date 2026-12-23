@@ -17,7 +17,7 @@ PCT_CURTOS_MAX = 8.0
 CORTES_MAX = 100
 JANELA_DENSIDADE_MM = 2.0
 DENSIDADE_ALTA = 9.0        # mm de linha por mm²; como referência, tatami = 2,5 e satin = 5
-BASTIDORES_BROTHER = ((100, 100), (130, 180), (160, 260), (180, 300))
+BASTIDORES_BROTHER = ((100, 100), (130, 180), (160, 260))   # os três da BP1530L
 
 
 def segmentos(comandos):
@@ -65,7 +65,7 @@ def _bastidor_brother(largura, altura):
         if altura <= w + f and largura <= h + f:
             return f"Cabe no bastidor Brother de {w} x {h} mm, girando o desenho 90°."
     w, h = BASTIDORES_BROTHER[-1]
-    return f"Não cabe em nenhum bastidor Brother comum (o maior considerado é {w} x {h} mm)."
+    return f"Não cabe em nenhum bastidor (o maior da BP1530L é {w} x {h} mm)."
 
 
 def _mm(v):
