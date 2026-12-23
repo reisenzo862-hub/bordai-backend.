@@ -1,7 +1,10 @@
 import math
 
+import cv2
+import numpy as np
+
 from . import base, contorno, cores, pes, preenchimento, previa, regioes, satin, seguranca, sequencia, validar
-from .contrato import Bloco, Grupo, Camada, ESPACAMENTO_MM, COMPENSACAO_MM
+from .contrato import Regiao, Bloco, Grupo, Camada, ESPACAMENTO_MM, COMPENSACAO_MM
 
 
 def ordenar(caminhos):
@@ -54,6 +57,15 @@ def trocar_cores(camadas, trocas):
     return saida
 
 
+def _formas_inteiras(mascara, ppm):
+    """Com contorno, cada forma é preenchida de uma vez, sem picotar as partes finas."""
+    n, rot, dados, _ = cv2.connectedComponentsWithStats(mascara.astype(np.uint8))
+    for i in range(1, n):
+        area = dados[i, cv2.CC_STAT_AREA] / (ppm * ppm)
+        if area >= 1.0:
+            yield Regiao(rot == i, area, 0.0, 0.0, 25.0, "preenchimento")
+
+
 def _converter(raw: bytes, largura_mm=100.0, altura_mm=100.0, max_cores=6,
               espacamento_mm=ESPACAMENTO_MM, remover_fundo=True, nome="bordado", girar=0.0, vazado=False,
               compensacao_mm=COMPENSACAO_MM, trocas=None, borda="nao", borda_cor="#000000",
@@ -63,15 +75,20 @@ def _converter(raw: bytes, largura_mm=100.0, altura_mm=100.0, max_cores=6,
                                          remover_fundo, girar, vazado)
     originais = ["#%02x%02x%02x" % c.cor for c in camadas]
     camadas = trocar_cores(camadas, trocas or {})
+    grupos_borda, faixa = [], None
+    cor_borda = tuple(int(borda_cor[k:k + 2], 16) for k in (1, 3, 5))
+    if borda != "nao":
+        grupos_borda, faixa = contorno.gerar(camadas, ppm, 0.45, borda_largura, borda == "tudo")
     blocos, contornos = [], []   # linhas finas vão por último, por cima dos preenchimentos
     for camada in camadas:
         bloco = Bloco(camada.cor)
         finos = Bloco(camada.cor)
-        for r in regioes.separar_regioes(camada.mascara, ppm):
+        for r in (regioes.separar_regioes(camada.mascara, ppm) if faixa is None
+                  else _formas_inteiras(camada.mascara & ~faixa, ppm)):
             caminhos = []
             if r.tipo == "linha":
                 caminhos = ordenar(base.linha(r.mascara, ppm))
-            elif r.tipo == "satin":
+            elif r.tipo == "satin" and faixa is None:    # com contorno, preenchimento liso em tudo
                 topo = satin.satinar(r.mascara, ppm, espacamento_mm=espacamento_mm,
                                      compensacao_mm=compensacao_mm)
                 if topo:
@@ -92,11 +109,8 @@ def _converter(raw: bytes, largura_mm=100.0, altura_mm=100.0, max_cores=6,
         blocos.sort(key=lambda b: b.cor == cor)      # ordenação estável
         contornos.sort(key=lambda b: b.cor != cor)
     blocos += contornos
-    if borda != "nao":
-        cor = tuple(int(borda_cor[k:k + 2], 16) for k in (1, 3, 5))
-        grupos = contorno.grupos(camadas, ppm, 0.45, borda_largura, borda == "tudo", cor)
-        if grupos:
-            blocos.append(Bloco(cor, grupos))
+    if grupos_borda:
+        blocos.append(Bloco(cor_borda, grupos_borda))
     if not blocos:
         raise ValueError("Não encontrei nada bordável na imagem.")
     comandos, paleta = sequencia.montar_comandos(blocos)

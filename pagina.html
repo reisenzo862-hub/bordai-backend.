@@ -115,6 +115,9 @@ function mostrar(){document.querySelectorAll("[data-so]").forEach(e=>e.hidden=!e
 function limpar(){trocas={};$("res").hidden=true;$("msg").textContent=""}
 $("abas").querySelectorAll("button").forEach(b=>b.onclick=()=>{$("abas").querySelector(".on").classList.remove("on");b.classList.add("on");modo=b.dataset.m;$("contorno").value=modo=="nome"?"nao":"tudo";limpar();mostrar()});
 const hoop=document.querySelectorAll("button[data-w]");
+// já com o resultado na tela, mudar uma opção refaz o bordado sozinho
+let espera;f.addEventListener("change",e=>{if(!["outline","outline_color","outline_width","fabric","text_color","font","color_count"].includes(e.target.name)||$("res").hidden)return;
+  clearTimeout(espera);espera=setTimeout(()=>{if($("ir").disabled)return;f.requestSubmit()},350)});
 hoop.forEach(b=>b.onclick=()=>{b.parentNode.querySelector(".on")?.classList.remove("on");b.classList.add("on");f.width_mm.value=b.dataset.w;f.height_mm.value=b.dataset.h});
 function miniatura(a){$("mini").src=URL.createObjectURL(a);$("mini").hidden=false;$("dica").hidden=true}
 $("img").onchange=e=>{feitaPela=null;if(e.target.files[0]){miniatura(e.target.files[0]);limpar()}};

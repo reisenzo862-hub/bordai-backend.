@@ -80,8 +80,6 @@ def montar_comandos(blocos: list[Bloco]) -> tuple[list[Comando], list[Cor]]:
             agulha = q
             comandos.append(("PONTO", *q))
 
-    furos = {}
-
     def celula(p):
         return (int(p[0] // CELULA_MM), int(p[1] // CELULA_MM))
 
@@ -101,6 +99,7 @@ def montar_comandos(blocos: list[Bloco]) -> tuple[list[Comando], list[Cor]]:
         while pendentes:
             # vizinho mais próximo: grupo que começa mais perto da agulha
             k = min(range(len(pendentes)), key=lambda i: dist(agulha, pendentes[i][0][0]))
+            furos = {}           # o limite vale por forma: o contorno por cima não pode ficar falhado
             for caminho in pendentes.pop(k):
                 inicio = caminho[0]
                 vao = dist(agulha, inicio)
