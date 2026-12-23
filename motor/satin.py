@@ -15,6 +15,15 @@ def satinar(mascara, px_por_mm, espacamento_mm=ESPACAMENTO_MM, compensacao_mm=CO
         return 0 <= x < w and 0 <= y < h and mascara[y, x]
 
     caminhos = []
+    cel = 1.0 * ppm                     # células de 1 mm
+    carga = np.zeros((int(h / cel) + 2, int(w / cel) + 2))   # mm de linha por mm²
+    limite = 2.8 / espacamento_mm       # satin normal fica em 2 / espaçamento
+
+    def celulas(a, b):
+        m = a + (b - a) * ((np.arange(12) + .5) / 12)[:, None]
+        ij = np.clip((m / cel).astype(int), 0, [carga.shape[1] - 1, carga.shape[0] - 1])
+        return ij[:, 1], ij[:, 0]
+
     for ramo in ramos(mascara):
         p = np.array(ramo, float)
         if len(p) < 4:
@@ -24,6 +33,7 @@ def satinar(mascara, px_por_mm, espacamento_mm=ESPACAMENTO_MM, compensacao_mm=CO
         cx, cy = np.interp(t, s, p[:, 0]), np.interp(t, s, p[:, 1])
         d = 0.8 * ppm
         pts = []
+        ultimo = {}
         for i, ti in enumerate(t):
             tg = np.array([np.interp(ti + d, s, p[:, 0]) - np.interp(ti - d, s, p[:, 0]),
                            np.interp(ti + d, s, p[:, 1]) - np.interp(ti - d, s, p[:, 1])])
@@ -42,6 +52,16 @@ def satinar(mascara, px_por_mm, espacamento_mm=ESPACAMENTO_MM, compensacao_mm=CO
             meio = np.round(c).astype(int)
             if feito[meio[1], meio[0]] and dentro(q - n * 2) and feito[int(round((q - n * 2)[1])), int(round((q - n * 2)[0]))]:
                 continue
+            # no lado de dentro das curvas as penetrações se amontoam: pula o par
+            if lado in ultimo and np.linalg.norm(q - ultimo[lado]) < 0.25 * ppm:
+                continue
+            if pts:
+                onde = celulas(pts[-1], q)
+                comp = np.linalg.norm(q - pts[-1]) / ppm
+                if np.sort(carga[onde])[-3] > limite:     # já está cheio (canto ou cruzamento)
+                    continue
+                np.add.at(carga, onde, comp / 12)
+            ultimo[lado] = q
             pts.append(q)
         if len(pts) > 1:
             cv2.polylines(feito, [np.round(pts).astype(np.int32)], False, 1, max(1, int(0.4 * ppm)))

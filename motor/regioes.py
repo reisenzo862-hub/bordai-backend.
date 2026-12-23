@@ -23,11 +23,18 @@ def _partes(m, ppm, minimo=0.6):
     n, rot, st, _ = cv2.connectedComponentsWithStats(m.astype(np.uint8), connectivity=8)
     return [rot == i for i in range(1, n) if st[i, cv2.CC_STAT_AREA] >= minimo * ppm ** 2]
 
+def _buracos(m):
+    _, h = cv2.findContours(m.astype(np.uint8), cv2.RETR_CCOMP, cv2.CHAIN_APPROX_SIMPLE)
+    return 0 if h is None else int((h[0][:, 3] >= 0).sum())
+
 def separar_regioes(mascara, px_por_mm):
     saida = []
     k = int(SATIN_MAX_MM * px_por_mm) | 1
     disco = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (k, k))
     for m in _partes(mascara, px_por_mm):
+        if _buracos(m) >= 3:          # fundo em volta de letras: preenche inteiro
+            saida.append(_medir(m, px_por_mm, "preenchimento"))
+            continue
         r = _medir(m, px_por_mm)
         if r.largura_max_mm > SATIN_MAX_MM:
             # separa o miolo largo dos traços finos que saem dele
