@@ -4,17 +4,23 @@ from io import BytesIO
 
 from PIL import Image, ImageChops, ImageDraw, ImageFont, ImageOps
 
-FONTES = ("reta", "elegante", "infantil", "forte")
+FONTES = ("reta", "elegante", "infantil", "forte", "pacifico", "danca", "vibes", "allura", "sacramento")
+# engrossa (px na fonte 260) as cursivas fininhas: traço fino demais embola a linha
+REFORCO = {"danca": 3, "vibes": 5, "allura": 5, "sacramento": 5}
 PASTA = pathlib.Path(__file__).resolve().parents[1] / "fontes"
 
 
 def _escrever(texto, fonte, cor):
-    f = ImageFont.truetype(str(PASTA / f"{fonte if fonte in FONTES else 'reta'}.ttf"), 260)
-    x0, y0, x1, y1 = f.getbbox(texto)
+    fonte = fonte if fonte in FONTES else "reta"
+    f = ImageFont.truetype(str(PASTA / f"{fonte}.ttf"), 260)
+    if fonte == "danca":
+        f.set_variation_by_name("Bold")
+    traco = REFORCO.get(fonte, 0)
+    x0, y0, x1, y1 = f.getbbox(texto, stroke_width=traco)
     if x1 <= x0:
         raise ValueError("Digite um nome com letras.")
     im = Image.new("RGB", (x1 - x0 + 80, y1 - y0 + 80), "white")
-    ImageDraw.Draw(im).text((40 - x0, 40 - y0), texto, font=f, fill=cor)
+    ImageDraw.Draw(im).text((40 - x0, 40 - y0), texto, font=f, fill=cor, stroke_width=traco, stroke_fill=cor)
     return im
 
 

@@ -4,8 +4,10 @@ from math import ceil, dist
 from .contrato import Bloco, Comando, Cor, CORTE_ACIMA_MM, SATIN_MAX_MM
 
 CONTINUA_MM = 0.8         # vão até aqui: segue costurando, sem salto
-PENETRACAO_MIN_MM = 0.3   # penetrações mais próximas que isso são descartadas
+PENETRACAO_MIN_MM = 0.5   # penetrações mais próximas que isso são descartadas
 ARREMATE_MM = 0.7         # comprimento dos pontinhos de arremate
+MAX_NO_MESMO_LUGAR = 4     # furar demais o mesmo ponto embola a linha e força a agulha
+CELULA_MM = 0.5
 EPS = 1e-6                # folga para erros de ponto flutuante
 
 
@@ -78,6 +80,11 @@ def montar_comandos(blocos: list[Bloco]) -> tuple[list[Comando], list[Cor]]:
             agulha = q
             comandos.append(("PONTO", *q))
 
+    furos = {}
+
+    def celula(p):
+        return (int(p[0] // CELULA_MM), int(p[1] // CELULA_MM))
+
     def arrematar_e_cortar():
         nonlocal costurando
         fim = agulha
@@ -111,7 +118,12 @@ def montar_comandos(blocos: list[Bloco]) -> tuple[list[Comando], list[Cor]]:
                         costurar(inicio)
                         costurando = True
                     resto = caminho[1:]
-                for p in resto:
+                for n, p in enumerate(resto):
+                    # pula a penetração num lugar já muito furado, se o ponto seguinte continuar curto
+                    if (n + 1 < len(resto) and furos.get(celula(p), 0) >= MAX_NO_MESMO_LUGAR
+                            and dist(agulha, resto[n + 1]) <= SATIN_MAX_MM):
+                        continue
+                    furos[celula(p)] = furos.get(celula(p), 0) + 1
                     costurar(p)
 
     if costurando:

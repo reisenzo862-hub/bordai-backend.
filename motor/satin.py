@@ -1,6 +1,7 @@
 """Colunas satin: zigue-zague atravessado ao longo do esqueleto do traço."""
 import cv2
 import numpy as np
+from skimage.morphology import skeletonize
 from .base import ramos
 from .contrato import ESPACAMENTO_MM, COMPENSACAO_MM, SATIN_MAX_MM
 
@@ -13,6 +14,13 @@ def satinar(mascara, px_por_mm, espacamento_mm=ESPACAMENTO_MM, compensacao_mm=CO
     def dentro(p):
         x, y = int(round(p[0])), int(round(p[1]))
         return 0 <= x < w and 0 <= y < h and mascara[y, x]
+
+    # satin só em traço simples: cruzamentos fazem os fios se atravessarem e embolar
+    esqueleto = skeletonize(mascara).astype(np.uint8)
+    vizinhos = cv2.filter2D(esqueleto, -1, np.ones((3, 3), np.uint8), borderType=cv2.BORDER_CONSTANT) - esqueleto
+    nos = cv2.dilate(((vizinhos >= 3) & (esqueleto > 0)).astype(np.uint8), np.ones((9, 9), np.uint8))
+    if cv2.connectedComponents(nos)[0] - 1 > 2:
+        return []
 
     caminhos = []
     cel = 1.0 * ppm                     # células de 1 mm
