@@ -120,7 +120,7 @@ def montar_comandos(blocos: list[Bloco]) -> tuple[list[Comando], list[Cor]]:
                 for n, p in enumerate(resto):
                     # pula a penetração num lugar já muito furado, se o ponto seguinte continuar curto
                     if (n + 1 < len(resto) and furos.get(celula(p), 0) >= MAX_NO_MESMO_LUGAR
-                            and dist(agulha, resto[n + 1]) <= SATIN_MAX_MM):
+                            and dist(agulha, resto[n + 1]) <= 2.5):
                         continue
                     furos[celula(p)] = furos.get(celula(p), 0) + 1
                     costurar(p)

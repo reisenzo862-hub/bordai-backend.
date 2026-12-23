@@ -12,6 +12,9 @@ def _tracos(camadas, ppm, w, entre_cores, cor):
     uniao = np.zeros(camadas[0].mascara.shape, np.uint8)
     for c in camadas:
         uniao |= c.mascara.astype(np.uint8)
+    # frestas finas entre cores não são furo de verdade: sem isto saía um contorno dobrado
+    k = int(w * ppm) | 1
+    uniao = cv2.morphologyEx(uniao, cv2.MORPH_CLOSE, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (k, k)))
     formas = [uniao]
     if entre_cores:
         internas = []

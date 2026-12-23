@@ -102,11 +102,11 @@ def _converter(raw: bytes, largura_mm=100.0, altura_mm=100.0, max_cores=6,
                 if topo:
                     caminhos = emendar(ordenar(base.base_satin(r.mascara, ppm)), r.mascara, ppm) + ordenar(topo)
             if not caminhos and r.tipo != "linha":
-                caminhos = emendar(ordenar(base.base_preenchimento(r.mascara, ppm, r.angulo)), r.mascara, ppm) + ordenar(preenchimento.preencher(
+                caminhos = emendar(ordenar(base.base_preenchimento(r.mascara, ppm, r.angulo, faixa is None)), r.mascara, ppm) + ordenar(preenchimento.preencher(
                     r.mascara, ppm, r.angulo, espacamento_mm=espacamento_mm,
                     compensacao_mm=compensacao_mm))
                 if faixa is not None:
-                    caminhos += base.beirada(r.mascara, ppm)
+                    caminhos = base.ligar(caminhos + base.beirada(r.mascara, ppm), r.mascara, ppm)
             if caminhos:
                 (finos if r.tipo == "linha" else bloco).grupos.append(Grupo(caminhos))
         if bloco.grupos:
@@ -135,7 +135,7 @@ def _converter(raw: bytes, largura_mm=100.0, altura_mm=100.0, max_cores=6,
     }
 
 
-DENSIDADE_IDEAL = 9.0
+DENSIDADE_IDEAL = 10.0
 DENSIDADE_PERIGOSA = 12.0    # mm de linha por mm²
 
 

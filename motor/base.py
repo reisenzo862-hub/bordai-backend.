@@ -62,12 +62,49 @@ def beirada(mascara, ppm):
             out.append(caminho)
     return out
 
-def base_preenchimento(mascara, px_por_mm, angulo):
+def ligar(caminhos, mascara, ppm, corta_mm=3.0, maximo_mm=80.0):
+    """Em vez de cortar a linha, anda pela beirada até o próximo trecho (a beirada cobre depois)."""
+    bordas = beirada(mascara, ppm)
+    if not bordas or not caminhos:
+        return caminhos
+    bordas = [np.array(b) for b in bordas]
+    saida = [list(caminhos[0])]
+    voltas = 0
+    for c in caminhos[1:]:
+        a, z = np.array(saida[-1][-1]), np.array(c[0])
+        if np.linalg.norm(a - z) <= corta_mm:
+            saida.append(list(c))
+            continue
+        melhor = None
+        for b in bordas:
+            da, dz = np.linalg.norm(b - a, axis=1), np.linalg.norm(b - z, axis=1)
+            i, j = int(da.argmin()), int(dz.argmin())
+            if da[i] > 2.0 or dz[j] > 2.0:
+                continue
+            volta = b[:-1]
+            n = len(volta)
+            for passo in (1, -1):
+                k = (j - i) * passo % n
+                trecho = volta[(i + passo * np.arange(k + 1)) % n]
+                comp = np.linalg.norm(np.diff(trecho, axis=0), axis=1).sum()
+                if melhor is None or comp < melhor[0]:
+                    melhor = (comp, trecho)
+        if melhor and melhor[0] <= maximo_mm:
+            t = melhor[1]
+            f = (0.5, 0.27, 0.73)[voltas % 3]   # cada caminhada fura em pontos diferentes
+            voltas += 1
+            meio = t[:-1] + (t[1:] - t[:-1]) * f
+            saida[-1] += [tuple(map(float, p)) for p in [t[0], *meio, t[-1]]] + list(c)
+        else:
+            saida.append(list(c))
+    return saida
+
+def base_preenchimento(mascara, px_por_mm, angulo, com_borda=True):
     k = int(px_por_mm) | 1
     dentro = cv2.erode(mascara.astype(np.uint8), np.ones((k, k), np.uint8)) > 0
     rede = preencher(dentro, px_por_mm, angulo + 90, espacamento_mm=2.0, ponto_mm=3.5,
                      compensacao_mm=0) if dentro.any() else []
-    return _borda(mascara, px_por_mm) + rede
+    return (_borda(mascara, px_por_mm) if com_borda else []) + rede
 
 def base_satin(mascara, px_por_mm):
     return [c for c in (_reamostrar(r, px_por_mm, 2.5) for r in ramos(mascara)) if c]
