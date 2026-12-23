@@ -84,15 +84,15 @@ ul{color:#aaa;font-size:14px;margin-top:14px;padding-left:18px}
 <section id="res" hidden>
 <img id="previa" alt="Prévia do bordado">
 <div class="nums" id="nums"></div>
-<label class="t">Linhas (troque ou tire uma cor)</label><div id="cores"></div>
+<label class="t">Ordem das linhas na máquina</label><div id="ordem"></div>
+<label class="t">Trocar ou tirar uma cor</label><div id="cores"></div>
 <ul id="avisos"></ul>
 <a class="btn" id="baixar">Baixar .pes</a>
 </section>
 <script>
 const $=i=>document.getElementById(i);
-const NOMES={"#f0f0f0":"Branco","#000000":"Preto"};
-let modo="imagem",linhas=[],trocas={},feitaPela=null;
-fetch("/api/config").then(r=>r.json()).then(c=>{linhas=c.linhas;if(c.ia){document.querySelector('[data-m=ideia]').hidden=false;$("abas").style.setProperty("--n",3)}}).catch(()=>{});
+let modo="imagem",linhas=[],nomes=[],trocas={},feitaPela=null;
+fetch("/api/config").then(r=>r.json()).then(c=>{linhas=c.linhas;nomes=c.nomes;if(c.ia){document.querySelector('[data-m=ideia]').hidden=false;$("abas").style.setProperty("--n",3)}}).catch(()=>{});
 function mostrar(){document.querySelectorAll("[data-so]").forEach(e=>e.hidden=!e.dataset.so.split(" ").includes(modo));
   $("rot").textContent=modo=="nome"?"Nome para bordar":"Nome junto do desenho (opcional)"}
 function limpar(){trocas={};$("res").hidden=true;$("msg").textContent=""}
@@ -114,7 +114,7 @@ function cores(camadas){$("cores").innerHTML="";camadas.forEach((c,i)=>{
   const atual=trocas[i]||c,d=document.createElement("div");d.className="linha";
   const q=document.createElement("i");q.style.background=atual=="x"?"transparent":atual;
   const s=document.createElement("select");s.add(new Option("Cor da imagem",""));s.add(new Option("Não bordar","x"));
-  linhas.forEach((h,n)=>s.add(new Option("Linha "+(n+1)+(NOMES[h]?" · "+NOMES[h]:""),h)));
+  linhas.forEach((h,n)=>s.add(new Option(nomes[n],h)));
   s.value=trocas[i]||"";s.onchange=()=>{if(s.value)trocas[i]=s.value;else delete trocas[i];f.requestSubmit()};
   d.append(q,s);$("cores").append(d)})}
 f.onsubmit=e=>{e.preventDefault();
@@ -129,6 +129,7 @@ f.onsubmit=e=>{e.preventDefault();
     $("baixar").download=j.nome+".pes";$("baixar").textContent="Baixar "+j.nome+".pes";
     $("nums").innerHTML=[[m.largura_mm+" × "+m.altura_mm,"mm"],[m.pontos,"pontos"],["~"+Math.round(m.tempo_min),"minutos"]].map(([v,n])=>"<div>"+v+"<small>"+n+"</small></div>").join("");
     cores(j.camadas);
+    $("ordem").innerHTML="";j.ordem.forEach((l,i)=>{const d=document.createElement("div");d.className="linha";const q=document.createElement("i");q.style.background=l.cor;const t=document.createElement("span");t.textContent=(i+1)+". "+l.nome;d.append(q,t);$("ordem").append(d)});
     $("avisos").innerHTML="";const av=[...m.avisos];if(f.fabric.value=="toalha")av.push("Toalha: use entretela atrás e filme solúvel por cima.");
     av.forEach(t=>{const li=document.createElement("li");li.textContent=t;$("avisos").append(li)});
     $("res").hidden=false;$("res").scrollIntoView({behavior:"smooth"})})};

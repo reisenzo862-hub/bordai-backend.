@@ -93,12 +93,13 @@ async def gerar(raw, width_mm, height_mm, color_count, spacing, nome="bordado", 
 
 def resposta(r, nome):
     return {"previa": base64.b64encode(r["previa"]).decode(), "pes": base64.b64encode(r["pes"]).decode(),
-            "relatorio": r["relatorio"], "camadas": r["camadas"], "nome": limpar_nome(nome)}
+            "relatorio": r["relatorio"], "camadas": r["camadas"],
+            "ordem": pes.linhas(r["pes"]), "nome": limpar_nome(nome)}
 
 
 @app.get("/api/config")
 def config():
-    return {"ia": ia.disponivel(), "linhas": ["#%02x%02x%02x" % c for c in pes.PALETA]}
+    return {"ia": ia.disponivel(), "linhas": ["#%02x%02x%02x" % c for c in pes.PALETA], "nomes": pes.NOMES}
 
 
 @app.post("/api/convert")

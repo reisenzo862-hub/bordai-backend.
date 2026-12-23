@@ -12,6 +12,20 @@ PALETA = [(14,31,124),(10,85,163),(0,135,119),(75,107,175),(237,23,31),(209,92,0
 (19,43,26),(199,1,86),(254,158,50),(168,222,235),(0,103,62),(78,41,144),(47,126,32),(255,204,204),
 (255,217,17),(9,91,166),(240,249,112),(227,243,91),(255,153,0),(255,240,141),(255,200,200)]
 
+NOMES = ("Azul da Prússia,Azul,Verde petróleo,Azul centáurea,Vermelho,Marrom avermelhado,Magenta,Lilás claro,"
+         "Lilás,Verde menta,Ouro escuro,Laranja claro,Amarelo,Verde limão,Latão,Prata,Marrom ferrugem,Creme amarronzado,"
+         "Cinza estanho,Preto,Azul ultramar,Roxo real,Cinza escuro,Marrom escuro,Rosa escuro,Marrom claro,Salmão,"
+         "Vermelhão,Branco,Violeta,Verde água,Azul céu,Abóbora,Amarelo creme,Cáqui,Marrom argila,Verde folha,"
+         "Azul pavão,Cinza,Cinza quente,Oliva escuro,Pele rosada,Rosa,Verde profundo,Lavanda,Violeta glicínia,Bege,"
+         "Carmim,Vermelho âmbar,Verde oliva,Fúcsia escuro,Tangerina,Azul claro,Verde esmeralda,Roxo,Verde musgo,"
+         "Pele clara,Ouro,Azul elétrico,Amarelo limão,Verde vivo,Laranja,Creme,Aplique").split(",")
+
+def linhas(dados):
+    """Linhas na ordem em que a máquina vai pedir, lidas do próprio arquivo."""
+    pec = struct.unpack("<I", dados[8:12])[0]
+    n = (dados[pec + 48] + 1) & 0xFF
+    return [{"nome": NOMES[i - 1], "cor": "#%02x%02x%02x" % PALETA[i - 1]} for i in dados[pec + 49:pec + 49 + n]]
+
 def _indice(cor):
     return 1 + min(range(64), key=lambda i: sum((a - b) ** 2 for a, b in zip(PALETA[i], cor)))
 
