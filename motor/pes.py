@@ -69,6 +69,16 @@ def _proprio(comandos, cores, nome="bordado"):
     bloco[2:5] = len(bloco).to_bytes(3, "little")
     return b"#PES0001" + struct.pack("<I", 22) + bytes(10) + bytes(cab) + bytes(bloco) + bytes(228 * (len(idx) + 1))
 
+def _corrigir_cortes(dados, certo):
+    """A biblioteca pede corte de linha em todo salto; troca os pontos pelos do nosso
+    gravador, que só corta depois do arremate. Cabeçalho e miniaturas ficam os dela."""
+    def bloco(b):
+        ini = struct.unpack("<I", b[8:12])[0] + 512
+        return ini, ini + int.from_bytes(b[ini + 2:ini + 5], "little")
+    a, b = bloco(dados)
+    c, d = bloco(certo)
+    return dados[:a] + certo[c:d] + dados[b:]
+
 def exportar(comandos, cores_rgb, nome="bordado"):
     try:
         import pyembroidery as pe
@@ -87,7 +97,7 @@ def exportar(comandos, cores_rgb, nome="bordado"):
         caminho = os.path.join(d, "a.pes")
         pe.write_pes(p, caminho)
         with open(caminho, "rb") as f:
-            return f.read()
+            return _corrigir_cortes(f.read(), _proprio(comandos, cores_rgb, nome))
 
 def ler(dados):
     pec = struct.unpack("<I", dados[8:12])[0]

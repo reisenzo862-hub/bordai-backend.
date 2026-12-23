@@ -1,6 +1,6 @@
 import math
 
-from . import base, cores, pes, preenchimento, previa, regioes, satin, sequencia, validar
+from . import base, cores, pes, preenchimento, previa, regioes, satin, seguranca, sequencia, validar
 from .contrato import Bloco, Grupo, Camada, ESPACAMENTO_MM, COMPENSACAO_MM
 
 
@@ -54,7 +54,7 @@ def trocar_cores(camadas, trocas):
     return saida
 
 
-def converter(raw: bytes, largura_mm=100.0, altura_mm=100.0, max_cores=6,
+def _converter(raw: bytes, largura_mm=100.0, altura_mm=100.0, max_cores=6,
               espacamento_mm=ESPACAMENTO_MM, remover_fundo=True, nome="bordado", girar=0.0, vazado=False,
               compensacao_mm=COMPENSACAO_MM, trocas=None):
     camadas, ppm = cores.preparar_imagem(raw, largura_mm, altura_mm, max_cores, remover_fundo, girar, vazado)
@@ -98,3 +98,31 @@ def converter(raw: bytes, largura_mm=100.0, altura_mm=100.0, max_cores=6,
         "previa": previa.renderizar(comandos, paleta),
         "relatorio": validar.relatorio(comandos, paleta, bastidor=(largura_mm, altura_mm)),
     }
+
+
+DENSIDADE_IDEAL = 9.0
+DENSIDADE_PERIGOSA = 12.0    # mm de linha por mm²
+
+
+def converter(raw: bytes, largura_mm=100.0, altura_mm=100.0, max_cores=6, espacamento_mm=ESPACAMENTO_MM,
+              remover_fundo=True, nome="bordado", girar=0.0, vazado=False, compensacao_mm=COMPENSACAO_MM,
+              trocas=None):
+    """Converte e só entrega arquivo aprovado; se ficar denso, tenta de novo com as linhas mais abertas."""
+    melhor = None
+    for esp in (espacamento_mm, espacamento_mm * 1.2, espacamento_mm * 1.4):
+        r = _converter(raw, largura_mm, altura_mm, max_cores, esp, remover_fundo, nome, girar, vazado,
+                       compensacao_mm, trocas)
+        achados = seguranca.problemas(r["pes"])
+        densidade = r["relatorio"]["densidade_max"]
+        if not achados and (melhor is None or densidade < melhor["relatorio"]["densidade_max"]):
+            melhor = r
+        if not achados and densidade <= DENSIDADE_IDEAL:
+            break
+        if achados:
+            motivo = achados
+    if melhor is None:
+        raise ValueError("Não liberei este arquivo para proteger a máquina: " + ", ".join(motivo) + ".")
+    if melhor["relatorio"]["densidade_max"] > DENSIDADE_PERIGOSA:
+        raise ValueError("Não liberei este arquivo: ficou pesado demais para a máquina. "
+                         "Diminua o tamanho, use menos cores ou um desenho mais simples.")
+    return melhor

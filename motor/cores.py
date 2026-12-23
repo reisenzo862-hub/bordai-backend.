@@ -45,12 +45,14 @@ def preparar_imagem(raw, largura_mm, altura_mm, max_cores=6, remover_fundo=True,
     rgb = cv2.medianBlur(rgb, 3)
     lab = cv2.cvtColor(rgb, cv2.COLOR_RGB2LAB).astype(np.float32)
     frente = alfa.copy()
+    fundo = None
     if remover_fundo:
         borda = np.concatenate([lab[0], lab[-1], lab[:, 0], lab[:, -1]])
         perto = (np.linalg.norm(lab - np.median(borda, axis=0), axis=2) < 18) | ~alfa
         _, rot = cv2.connectedComponents(perto.astype(np.uint8), connectivity=4)
         fora = np.unique(np.concatenate([rot[0], rot[-1], rot[:, 0], rot[:, -1]]))
         frente &= ~np.isin(rot, fora[fora > 0])
+        fundo = np.median(borda, axis=0)
         if vazado:                      # miolo das letras na cor do fundo fica sem linha
             frente &= ~perto
     # lixo de print: blocos pequenos e afastados do desenho principal
@@ -110,8 +112,15 @@ def preparar_imagem(raw, largura_mm, altura_mm, max_cores=6, remover_fundo=True,
     del lab, menor
     mapa = cv2.medianBlur(mapa, 5)
     camadas = []
+    k = int(0.7 * ppm) | 1
+    beirada = cv2.dilate((~frente).astype(np.uint8), np.ones((k, k), np.uint8)) > 0
     for i, d in enumerate(centros):
         m = (mapa == i) & frente
+        # sobra fininha na cor do fundo, por fora do contorno (borda suavizada da imagem): não borda
+        if fundo is not None and np.linalg.norm(d - fundo) < 20:
+            grosso = cv2.morphologyEx(m.astype(np.uint8), cv2.MORPH_OPEN,
+                                      cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (k, k))) > 0
+            m &= grosso | ~beirada
         if m.sum() >= 0.6 * ppm * ppm:
             cor = cv2.cvtColor(np.uint8([[np.clip(d, 0, 255)]]), cv2.COLOR_LAB2RGB)[0, 0]
             camadas.append(Camada(tuple(int(v) for v in cor), m))
