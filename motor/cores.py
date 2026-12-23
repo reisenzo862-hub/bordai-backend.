@@ -1,0 +1,73 @@
+"""Imagem -> camadas de cor."""
+from io import BytesIO
+import cv2
+import numpy as np
+from PIL import Image, ImageOps
+from .contrato import Camada
+
+PPM = 10.0
+
+def preparar_imagem(raw, largura_mm, altura_mm, max_cores=6, remover_fundo=True):
+    try:
+        im = Image.open(BytesIO(raw))
+        if im.width * im.height > 30_000_000:
+            raise ValueError("Imagem grande demais.")
+        im = ImageOps.exif_transpose(im).convert("RGBA")
+    except OSError as e:
+        raise ValueError("Imagem inválida.") from e
+    im.thumbnail((1600, 1600), Image.Resampling.LANCZOS)
+    a = np.array(im)
+    alfa = a[..., 3] > 127
+    rgb = np.where(alfa[..., None], a[..., :3], 255).astype(np.uint8)
+    rgb = cv2.medianBlur(rgb, 3)
+    lab = cv2.cvtColor(rgb, cv2.COLOR_RGB2LAB).astype(np.float32)
+    frente = alfa.copy()
+    if remover_fundo:
+        borda = np.concatenate([lab[0], lab[-1], lab[:, 0], lab[:, -1]])
+        perto = (np.linalg.norm(lab - np.median(borda, axis=0), axis=2) < 18) | ~alfa
+        _, rot = cv2.connectedComponents(perto.astype(np.uint8), connectivity=4)
+        fora = np.unique(np.concatenate([rot[0], rot[-1], rot[:, 0], rot[:, -1]]))
+        frente &= ~np.isin(rot, fora[fora > 0])
+    # lixo de print: blocos pequenos e afastados do desenho principal
+    k = max(3, int(0.04 * max(frente.shape)) | 1)
+    junto = cv2.dilate(frente.astype(np.uint8), np.ones((k, k), np.uint8))
+    n, rot = cv2.connectedComponents(junto)
+    if n > 2:
+        areas = np.bincount(rot[frente], minlength=n)
+        areas[0] = 0
+        frente &= np.isin(rot, np.nonzero(areas >= 0.05 * areas.max())[0])
+    if frente.sum() < 50:
+        raise ValueError("Não achei um desenho para bordar.")
+    ys, xs = np.nonzero(frente)
+    y0, y1, x0, x1 = ys.min(), ys.max() + 1, xs.min(), xs.max() + 1
+    esc = min((largura_mm - 1) * PPM / (x1 - x0), (altura_mm - 1) * PPM / (y1 - y0))
+    tam = (max(1, round((x1 - x0) * esc)), max(1, round((y1 - y0) * esc)))
+    rgb = cv2.resize(rgb[y0:y1, x0:x1], tam, interpolation=cv2.INTER_LINEAR)
+    frente = cv2.resize(frente[y0:y1, x0:x1].astype(np.uint8), tam, interpolation=cv2.INTER_NEAREST) > 0
+    rgb = np.pad(rgb, ((5, 5), (5, 5), (0, 0)), constant_values=255)
+    frente = np.pad(frente, 5)
+    lab = cv2.cvtColor(rgb, cv2.COLOR_RGB2LAB).astype(np.float32)
+    # paleta: agrupa só os pixels "lisos" (longe de bordas), para não criar cor de mistura
+    cinza = cv2.cvtColor(rgb, cv2.COLOR_RGB2GRAY)
+    liso = frente & (cv2.morphologyEx(cinza, cv2.MORPH_GRADIENT, np.ones((3, 3), np.uint8)) < 30)
+    amostra = lab[liso if liso.sum() > 100 else frente]
+    cv2.setRNGSeed(0)
+    K = min(12, len(amostra))
+    _, r, c = cv2.kmeans(amostra, K, None, (cv2.TERM_CRITERIA_EPS + cv2.TERM_CRITERIA_MAX_ITER, 30, .5), 3, cv2.KMEANS_PP_CENTERS)
+    peso = np.bincount(r.ravel(), minlength=K)
+    centros = []
+    for i in np.argsort(-peso):
+        if peso[i] < 0.005 * len(amostra):
+            continue
+        if all(np.linalg.norm(c[i] - d) > 25 for d in centros) and len(centros) < max_cores:
+            centros.append(c[i])
+    mapa = np.argmin(np.stack([np.linalg.norm(lab - d, axis=2) for d in centros]), axis=0).astype(np.uint8)
+    mapa = cv2.medianBlur(mapa, 5)
+    camadas = []
+    for i, d in enumerate(centros):
+        m = (mapa == i) & frente
+        if m.sum() >= 0.6 * PPM * PPM:
+            cor = cv2.cvtColor(np.uint8([[np.clip(d, 0, 255)]]), cv2.COLOR_LAB2RGB)[0, 0]
+            camadas.append(Camada(tuple(int(v) for v in cor), m))
+    camadas.sort(key=lambda x: -x.mascara.sum())
+    return camadas, PPM
