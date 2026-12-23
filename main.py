@@ -3,7 +3,7 @@ import pathlib
 
 from fastapi import FastAPI, File, Form, HTTPException, UploadFile
 from fastapi.concurrency import run_in_threadpool
-from fastapi.responses import HTMLResponse, Response
+from fastapi.responses import FileResponse, HTMLResponse, Response
 
 from motor.pipeline import converter
 
@@ -14,6 +14,18 @@ LIMITE = 10 * 1024 * 1024
 @app.get("/", response_class=HTMLResponse)
 def pagina():
     return (pathlib.Path(__file__).parent / "pagina.html").read_text(encoding="utf-8")
+
+
+@app.get("/manifest.json")
+def manifest():
+    return FileResponse(pathlib.Path(__file__).parent / "manifest.json")
+
+
+@app.get("/icone-{tamanho}.png")
+def icone(tamanho: int):
+    if tamanho not in (192, 512):
+        raise HTTPException(404)
+    return FileResponse(pathlib.Path(__file__).parent / f"icone-{tamanho}.png")
 
 
 @app.get("/health")
