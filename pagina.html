@@ -84,7 +84,7 @@ html{scroll-behavior:smooth;-webkit-tap-highlight-color:transparent}
 <input type="range" name="color_count" min="1" max="12" value="6" oninput="nc.textContent=this.value">
 </div>
 <label class="t">Contorno</label>
-<div style="display:grid;grid-template-columns:2fr 1fr;gap:8px"><select name="outline" id="contorno"><option value="tudo" selected>Em volta de cada cor</option><option value="fora">Só por fora</option><option value="nao">Sem contorno</option></select><input type="color" name="outline_color" value="#000000" aria-label="Cor do contorno"></div>
+<div style="display:grid;grid-template-columns:2fr 1fr;gap:8px"><select name="outline" id="contorno"><option value="fora" selected>Só por fora</option><option value="tudo">Também entre as cores</option><option value="nao">Sem contorno</option></select><input type="color" name="outline_color" value="#000000" aria-label="Cor do contorno"></div>
 <div style="margin-top:8px"><select name="outline_width" aria-label="Espessura do contorno"><option value="fino">Contorno fino</option><option value="medio" selected>Contorno médio</option><option value="grosso">Contorno grosso</option></select></div>
 <details><summary>Ajustes</summary>
 <label class="t">Largura máxima (mm)</label><input type="number" name="width_mm" value="100" min="10" max="180">
@@ -113,7 +113,7 @@ fetch("/api/config").then(r=>r.json()).then(c=>{linhas=c.linhas;nomes=c.nomes;if
 function mostrar(){document.querySelectorAll("[data-so]").forEach(e=>e.hidden=!e.dataset.so.split(" ").includes(modo));
   $("rot").textContent=modo=="nome"?"Nome para bordar":"Nome junto do desenho (opcional)"}
 function limpar(){trocas={};$("res").hidden=true;$("msg").textContent=""}
-$("abas").querySelectorAll("button").forEach(b=>b.onclick=()=>{$("abas").querySelector(".on").classList.remove("on");b.classList.add("on");modo=b.dataset.m;$("contorno").value=modo=="nome"?"nao":"tudo";limpar();mostrar()});
+$("abas").querySelectorAll("button").forEach(b=>b.onclick=()=>{$("abas").querySelector(".on").classList.remove("on");b.classList.add("on");modo=b.dataset.m;$("contorno").value=modo=="nome"?"nao":"fora";limpar();mostrar()});
 const hoop=document.querySelectorAll("button[data-w]");
 // já com o resultado na tela, mudar uma opção refaz o bordado sozinho
 let espera;f.addEventListener("change",e=>{if(!["outline","outline_color","outline_width","fabric","text_color","font","color_count"].includes(e.target.name)||$("res").hidden)return;

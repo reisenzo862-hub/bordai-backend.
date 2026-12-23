@@ -7,7 +7,7 @@ from .contrato import Grupo
 LARGURAS_MM = {"fino": 1.2, "medio": 1.6, "grosso": 2.4}
 
 
-def _tracos(camadas, ppm, w, entre_cores):
+def _tracos(camadas, ppm, w, entre_cores, cor):
     """Cada divisa uma única vez: primeiro a silhueta, depois as formas de dentro."""
     uniao = np.zeros(camadas[0].mascara.shape, np.uint8)
     for c in camadas:
@@ -22,7 +22,15 @@ def _tracos(camadas, ppm, w, entre_cores):
         formas += [m for _, m in sorted(internas, key=lambda x: -x[0])]
     feito = np.zeros(uniao.shape, np.uint8)
     grossura = int(1.4 * w * ppm) | 1
+    # área que já é da cor do contorno não ganha contorno por dentro: só engrossaria e comeria o desenho
+    mesma = np.zeros(uniao.shape, np.uint8)
+    for c in camadas:
+        if cor is not None and sum((a - b) ** 2 for a, b in zip(c.cor, cor)) < 70 ** 2:
+            mesma |= c.mascara.astype(np.uint8)
+    mesma = cv2.dilate(mesma, np.ones((int(0.5 * ppm) | 1,) * 2, np.uint8))
     for n, forma in enumerate(formas):
+        if n == 1:
+            feito |= mesma
         modo = cv2.RETR_CCOMP if n == 0 else cv2.RETR_EXTERNAL   # furos do desenho só na silhueta
         for c in cv2.findContours(forma, modo, cv2.CHAIN_APPROX_NONE)[0]:
             if cv2.arcLength(c, True) < 4 * ppm:
@@ -60,7 +68,7 @@ def _coluna(q, fechado, w, espacamento_mm):
     soma = antes + depois
     esquadria = soma / np.maximum(1 + (antes * depois).sum(axis=1), 0.35)[:, None]
     tam = np.linalg.norm(esquadria, axis=1)
-    esquadria *= np.minimum(1, 1.8 / np.maximum(tam, 1e-9))[:, None]   # ponta muito fina não espeta
+    esquadria *= np.minimum(1, 1.3 / np.maximum(tam, 1e-9))[:, None]   # ponta muito fina não espeta
     a, b = q + esquadria * w / 2, q - esquadria * w / 2
     passo = espacamento_mm / 2
     saida, lado, sobra = [], 0, 0.0
@@ -81,14 +89,14 @@ def _coluna(q, fechado, w, espacamento_mm):
     return limpo
 
 
-def gerar(camadas, ppm, espacamento_mm, largura="medio", entre_cores=True):
+def gerar(camadas, ppm, espacamento_mm, largura="medio", entre_cores=True, cor=None):
     """(grupos do contorno, faixa que ele cobre). O preenchimento não precisa entrar na faixa."""
     if not camadas:
         return [], None
     w = LARGURAS_MM[largura]
     faixa = np.zeros(camadas[0].mascara.shape, np.uint8)
     grupos = []
-    for q, fechado in _tracos(camadas, ppm, w, entre_cores):
+    for q, fechado in _tracos(camadas, ppm, w, entre_cores, cor):
         coluna = _coluna(q, fechado, w, espacamento_mm)
         if coluna:
             grupos.append(Grupo([coluna]))

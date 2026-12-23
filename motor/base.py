@@ -47,6 +47,21 @@ def _borda(mascara, ppm, recuo_mm=0.5):
             out.append(r)
     return out
 
+def beirada(mascara, ppm):
+    """Ponto corrido fino na borda, por cima do preenchimento: tira o serrilhado sem engrossar."""
+    out = []
+    for c in cv2.findContours(mascara.astype(np.uint8), cv2.RETR_LIST, cv2.CHAIN_APPROX_NONE)[0]:
+        q = cv2.approxPolyDP(c, 0.15 * ppm, True)[:, 0].astype(float) / ppm
+        if len(q) < 3:
+            continue
+        caminho = [tuple(map(float, q[0]))]
+        for a, b in zip(q, np.roll(q, -1, axis=0)):
+            n = max(1, int(np.ceil(np.linalg.norm(b - a) / 2.2)))
+            caminho += [tuple(map(float, a + (b - a) * i / n)) for i in range(1, n + 1)]
+        if len(caminho) > 4:
+            out.append(caminho)
+    return out
+
 def base_preenchimento(mascara, px_por_mm, angulo):
     k = int(px_por_mm) | 1
     dentro = cv2.erode(mascara.astype(np.uint8), np.ones((k, k), np.uint8)) > 0

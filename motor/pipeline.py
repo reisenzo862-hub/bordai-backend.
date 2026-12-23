@@ -57,6 +57,14 @@ def trocar_cores(camadas, trocas):
     return saida
 
 
+def _parecida(cor, blocos):
+    """Cor de algum bloco que na prática é a mesma linha do contorno (ou None)."""
+    for b in blocos:
+        if sum((a - c) ** 2 for a, c in zip(b.cor, cor)) < 70 ** 2:
+            return b.cor
+    return None
+
+
 def _formas_inteiras(mascara, ppm):
     """Com contorno, cada forma é preenchida de uma vez, sem picotar as partes finas."""
     n, rot, dados, _ = cv2.connectedComponentsWithStats(mascara.astype(np.uint8))
@@ -78,7 +86,7 @@ def _converter(raw: bytes, largura_mm=100.0, altura_mm=100.0, max_cores=6,
     grupos_borda, faixa = [], None
     cor_borda = tuple(int(borda_cor[k:k + 2], 16) for k in (1, 3, 5))
     if borda != "nao":
-        grupos_borda, faixa = contorno.gerar(camadas, ppm, 0.45, borda_largura, borda == "tudo")
+        grupos_borda, faixa = contorno.gerar(camadas, ppm, 0.5, borda_largura, borda == "tudo", cor_borda)
     blocos, contornos = [], []   # linhas finas vão por último, por cima dos preenchimentos
     for camada in camadas:
         bloco = Bloco(camada.cor)
@@ -97,6 +105,8 @@ def _converter(raw: bytes, largura_mm=100.0, altura_mm=100.0, max_cores=6,
                 caminhos = emendar(ordenar(base.base_preenchimento(r.mascara, ppm, r.angulo)), r.mascara, ppm) + ordenar(preenchimento.preencher(
                     r.mascara, ppm, r.angulo, espacamento_mm=espacamento_mm,
                     compensacao_mm=compensacao_mm))
+                if faixa is not None:
+                    caminhos += base.beirada(r.mascara, ppm)
             if caminhos:
                 (finos if r.tipo == "linha" else bloco).grupos.append(Grupo(caminhos))
         if bloco.grupos:
@@ -110,6 +120,9 @@ def _converter(raw: bytes, largura_mm=100.0, altura_mm=100.0, max_cores=6,
         contornos.sort(key=lambda b: b.cor != cor)
     blocos += contornos
     if grupos_borda:
+        igual = _parecida(cor_borda, blocos)
+        blocos.sort(key=lambda b: b.cor == igual)
+        cor_borda = igual or cor_borda
         blocos.append(Bloco(cor_borda, grupos_borda))
     if not blocos:
         raise ValueError("Não encontrei nada bordável na imagem.")
