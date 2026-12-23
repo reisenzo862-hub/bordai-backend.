@@ -61,6 +61,11 @@ def converter(raw: bytes, largura_mm=100.0, altura_mm=100.0, max_cores=6,
             blocos.append(bloco)
         if finos.grupos:
             contornos.append(finos)
+    # a cor do 1º contorno é preenchida por último, para emendar com ele sem trocar a linha
+    if contornos:
+        cor = contornos[0].cor
+        blocos.sort(key=lambda b: b.cor == cor)      # ordenação estável
+        contornos.sort(key=lambda b: b.cor != cor)
     blocos += contornos
     if not blocos:
         raise ValueError("Não encontrei nada bordável na imagem.")
