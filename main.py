@@ -1,3 +1,4 @@
+import asyncio
 import base64
 import pathlib
 import re
@@ -11,6 +12,7 @@ from motor.pipeline import converter
 
 app = FastAPI(title="BordAI API", version="2.0.0")
 LIMITE = 10 * 1024 * 1024
+FILA = asyncio.Semaphore(1)   # uma conversão por vez: o plano grátis tem só 512 MB
 
 
 @app.get("/", response_class=HTMLResponse)
@@ -42,7 +44,7 @@ def limpar_nome(nome):
     return s[:40] or "bordado"
 
 
-async def _converter(image, width_mm, height_mm, color_count, spacing, nome="bordado", girar=0.0):
+async def _converter(image, width_mm, height_mm, color_count, spacing, nome="bordado", girar=0.0, vazado=False):
     if not (10 <= width_mm <= 400 and 10 <= height_mm <= 400 and 1 <= color_count <= 15):
         raise HTTPException(422, "Tamanho de 10 a 400 mm e cores de 1 a 15.")
     if not -15 <= girar <= 15:
@@ -55,8 +57,9 @@ async def _converter(image, width_mm, height_mm, color_count, spacing, nome="bor
     if not raw.startswith((b"\x89PNG", b"\xff\xd8\xff")):
         raise HTTPException(415, "Envie PNG ou JPEG.")
     try:
-        return await run_in_threadpool(converter, raw, width_mm, height_mm, color_count, spacing, True,
-                                       limpar_nome(nome), girar)
+        async with FILA:
+            return await run_in_threadpool(converter, raw, width_mm, height_mm, color_count, spacing, True,
+                                           limpar_nome(nome), girar, vazado)
     except ValueError as e:
         raise HTTPException(422, str(e)) from e
 
@@ -64,8 +67,9 @@ async def _converter(image, width_mm, height_mm, color_count, spacing, nome="bor
 @app.post("/api/convert")
 async def convert(image: UploadFile = File(...), width_mm: float = Form(100), height_mm: float = Form(100),
                   color_count: int = Form(6), stitch_spacing_mm: float = Form(0.4),
-                  name: str = Form("bordado"), rotate_deg: float = Form(0.0)):
-    r = await _converter(image, width_mm, height_mm, color_count, stitch_spacing_mm, name, rotate_deg)
+                  name: str = Form("bordado"), rotate_deg: float = Form(0.0),
+                  hollow: bool = Form(False)):
+    r = await _converter(image, width_mm, height_mm, color_count, stitch_spacing_mm, name, rotate_deg, hollow)
     m = r["relatorio"]
     return Response(r["pes"], media_type="application/octet-stream", headers={
         "Content-Disposition": f'attachment; filename="{limpar_nome(name)}.pes"',
@@ -76,8 +80,9 @@ async def convert(image: UploadFile = File(...), width_mm: float = Form(100), he
 @app.post("/api/preview")
 async def preview(image: UploadFile = File(...), width_mm: float = Form(100), height_mm: float = Form(100),
                   color_count: int = Form(6), stitch_spacing_mm: float = Form(0.4),
-                  name: str = Form("bordado"), rotate_deg: float = Form(0.0)):
-    r = await _converter(image, width_mm, height_mm, color_count, stitch_spacing_mm, name, rotate_deg)
+                  name: str = Form("bordado"), rotate_deg: float = Form(0.0),
+                  hollow: bool = Form(False)):
+    r = await _converter(image, width_mm, height_mm, color_count, stitch_spacing_mm, name, rotate_deg, hollow)
     return {"previa": base64.b64encode(r["previa"]).decode(),
             "pes": base64.b64encode(r["pes"]).decode(), "relatorio": r["relatorio"],
             "nome": limpar_nome(name)}

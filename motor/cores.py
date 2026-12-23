@@ -30,7 +30,7 @@ def _inclinacao(rgb, frente):
     return float(np.average(ang[concordam], weights=peso[concordam]))
 
 
-def preparar_imagem(raw, largura_mm, altura_mm, max_cores=6, remover_fundo=True, girar=0.0):
+def preparar_imagem(raw, largura_mm, altura_mm, max_cores=6, remover_fundo=True, girar=0.0, vazado=False):
     try:
         im = Image.open(BytesIO(raw))
         if im.width * im.height > 30_000_000:
@@ -51,6 +51,8 @@ def preparar_imagem(raw, largura_mm, altura_mm, max_cores=6, remover_fundo=True,
         _, rot = cv2.connectedComponents(perto.astype(np.uint8), connectivity=4)
         fora = np.unique(np.concatenate([rot[0], rot[-1], rot[:, 0], rot[:, -1]]))
         frente &= ~np.isin(rot, fora[fora > 0])
+        if vazado:                      # miolo das letras na cor do fundo fica sem linha
+            frente &= ~perto
     # lixo de print: blocos pequenos e afastados do desenho principal
     k = max(3, int(0.04 * max(frente.shape)) | 1)
     junto = cv2.dilate(frente.astype(np.uint8), np.ones((k, k), np.uint8))
@@ -72,9 +74,11 @@ def preparar_imagem(raw, largura_mm, altura_mm, max_cores=6, remover_fundo=True,
         M = cv2.getRotationMatrix2D((w / 2, h / 2), giro, 1.0)
         rgb = cv2.warpAffine(rgb, M, (w, h), flags=cv2.INTER_CUBIC, borderValue=(255, 255, 255))
         frente = cv2.warpAffine(frente.astype(np.uint8) * 255, M, (w, h), flags=cv2.INTER_LINEAR) > 127
+    # bastidor grande: menos pixels por mm para caber na memória do servidor
+    ppm = PPM if largura_mm * altura_mm <= 130 * 180 else 7.0
     ys, xs = np.nonzero(frente)
     y0, y1, x0, x1 = ys.min(), ys.max() + 1, xs.min(), xs.max() + 1
-    esc = min((largura_mm - 1) * PPM / (x1 - x0), (altura_mm - 1) * PPM / (y1 - y0))
+    esc = min((largura_mm - 1) * ppm / (x1 - x0), (altura_mm - 1) * ppm / (y1 - y0))
     tam = (max(1, round((x1 - x0) * esc)), max(1, round((y1 - y0) * esc)))
     rgb = cv2.resize(rgb[y0:y1, x0:x1], tam, interpolation=cv2.INTER_LINEAR)
     frente = cv2.resize(frente[y0:y1, x0:x1].astype(np.uint8), tam, interpolation=cv2.INTER_NEAREST) > 0
@@ -85,6 +89,8 @@ def preparar_imagem(raw, largura_mm, altura_mm, max_cores=6, remover_fundo=True,
     cinza = cv2.cvtColor(rgb, cv2.COLOR_RGB2GRAY)
     liso = frente & (cv2.morphologyEx(cinza, cv2.MORPH_GRADIENT, np.ones((3, 3), np.uint8)) < 30)
     amostra = lab[liso if liso.sum() > 100 else frente]
+    if len(amostra) > 40_000:          # amostra basta para achar as cores e poupa tempo/memória
+        amostra = amostra[np.random.default_rng(0).choice(len(amostra), 40_000, replace=False)]
     cv2.setRNGSeed(0)
     K = min(12, len(amostra))
     _, r, c = cv2.kmeans(amostra, K, None, (cv2.TERM_CRITERIA_EPS + cv2.TERM_CRITERIA_MAX_ITER, 30, .5), 3, cv2.KMEANS_PP_CENTERS)
@@ -95,13 +101,19 @@ def preparar_imagem(raw, largura_mm, altura_mm, max_cores=6, remover_fundo=True,
             continue
         if all(np.linalg.norm(c[i] - d) > 25 for d in centros) and len(centros) < max_cores:
             centros.append(c[i])
-    mapa = np.argmin(np.stack([np.linalg.norm(lab - d, axis=2) for d in centros]), axis=0).astype(np.uint8)
+    mapa = np.zeros(frente.shape, np.uint8)
+    menor = np.full(frente.shape, np.inf, np.float32)
+    for i, d in enumerate(centros):
+        dist = np.linalg.norm(lab - d, axis=2)
+        mapa[dist < menor] = i
+        np.minimum(menor, dist, out=menor)
+    del lab, menor
     mapa = cv2.medianBlur(mapa, 5)
     camadas = []
     for i, d in enumerate(centros):
         m = (mapa == i) & frente
-        if m.sum() >= 0.6 * PPM * PPM:
+        if m.sum() >= 0.6 * ppm * ppm:
             cor = cv2.cvtColor(np.uint8([[np.clip(d, 0, 255)]]), cv2.COLOR_LAB2RGB)[0, 0]
             camadas.append(Camada(tuple(int(v) for v in cor), m))
     camadas.sort(key=lambda x: -x.mascara.sum())
-    return camadas, PPM
+    return camadas, ppm

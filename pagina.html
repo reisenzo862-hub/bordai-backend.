@@ -1,24 +1,91 @@
-<!doctype html><html lang="pt-BR"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>BordAI</title><link rel="manifest" href="/manifest.json"><link rel="icon" href="/icone-192.png"><meta name="theme-color" content="#146c2e">
-<style>body{font-family:sans-serif;max-width:520px;margin:auto;padding:16px}input,button,a.b{display:block;width:100%;box-sizing:border-box;font-size:18px;padding:12px;margin:6px 0 14px}img{width:100%}a.b{background:#146c2e;color:#fff;text-align:center}</style>
-<h1>BordAI</h1>
+<!doctype html>
+<html lang="pt-BR"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>BordAI</title>
+<link rel="manifest" href="/manifest.json"><link rel="icon" href="/icone-192.png"><meta name="theme-color" content="#000000">
+<style>
+*{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent}
+body{background:#000;color:#fff;font:16px/1.4 system-ui,sans-serif;max-width:480px;margin:auto;padding:28px 20px 48px}
+h1{font-size:28px;font-weight:600;letter-spacing:-.04em}
+header p{color:#888;margin-bottom:24px}
+label.t{display:block;color:#888;font-size:13px;margin:22px 0 8px}
+#zona{display:flex;align-items:center;justify-content:center;min-height:180px;border:1px dashed #444;border-radius:20px;cursor:pointer;overflow:hidden;transition:.2s}
+#zona:active{transform:scale(.98)}
+#zona img{width:100%;max-height:280px;object-fit:contain;background:#fff}
+#zona span{color:#888}
+.arq{position:absolute;opacity:0;width:1px;height:1px}
+input[type=text],input[type=number]{width:100%;background:#111;color:#fff;border:1px solid #222;border-radius:14px;padding:14px;font:inherit;outline:none}
+input:focus{border-color:#fff}
+.seg{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;background:#111;border-radius:14px;padding:4px}
+button{font:inherit;cursor:pointer;border:0;transition:.2s}
+button:active{transform:scale(.97)}
+.seg button{background:none;color:#888;padding:11px;border-radius:11px}
+.seg button.on{background:#fff;color:#000;font-weight:600}
+input[type=range]{width:100%;accent-color:#fff}
+details{margin-top:22px}summary{color:#888;cursor:pointer}
+.chk{display:flex;gap:10px;align-items:center;margin-top:16px}
+.chk input{width:20px;height:20px;accent-color:#fff}
+.btn{display:block;width:100%;background:#fff;color:#000;text-align:center;text-decoration:none;font-weight:600;border-radius:16px;padding:17px;margin-top:28px}
+.btn:disabled{opacity:.35}
+[hidden]{display:none!important}
+#barra{height:2px;background:#222;overflow:hidden;margin-top:14px}
+#barra:after{content:"";display:block;width:40%;height:100%;background:#fff;animation:vai 1.1s ease-in-out infinite}
+@keyframes vai{from{transform:translateX(-100%)}to{transform:translateX(250%)}}
+#msg{color:#888;margin-top:12px;text-align:center}
+#res{margin-top:32px;animation:sobe .4s ease-out}
+@keyframes sobe{from{opacity:0;transform:translateY(16px)}}
+#previa{width:100%;border-radius:20px;display:block}
+.nums{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:8px}
+.nums div{background:#111;border-radius:14px;padding:12px;text-align:center;font-weight:600}
+.nums small{display:block;color:#888;font-weight:400;font-size:12px}
+ul{color:#aaa;font-size:14px;margin-top:14px;padding-left:18px}
+</style></head><body>
+<header><h1>BordAI</h1><p>Sua imagem vira bordado.</p></header>
 <form id="f">
-Imagem<input type="file" name="image" accept="image/png,image/jpeg" required>
-Nome do bordado<input type="text" name="name" maxlength="40" placeholder="Ex.: Toalha da Ana">
-Tamanho do bastidor
-<div style="display:flex;gap:8px"><button type="button" onclick="bast(100,100)">10×10</button><button type="button" onclick="bast(130,180)">13×18</button><button type="button" onclick="bast(160,260)">16×26</button></div>
-Largura máxima (mm)<input type="number" name="width_mm" value="100" min="10" max="180">
-Altura máxima (mm)<input type="number" name="height_mm" value="100" min="10" max="300">
-Máximo de cores<input type="number" name="color_count" value="6" min="1" max="12">
-Girar (graus, se ainda ficar torto)<input type="number" name="rotate_deg" value="0" min="-15" max="15" step="0.1">
-<button>Gerar bordado</button></form>
-<p id="s"></p><img id="p" hidden><a id="d" class="b" download="bordado.pes" hidden>Baixar .pes</a>
+<label id="zona" for="img"><img id="mini" alt="" hidden><span id="dica">Toque para escolher a imagem</span></label>
+<input class="arq" id="img" type="file" name="image" accept="image/png,image/jpeg" required>
+<label class="t">Nome do bordado</label>
+<input type="text" name="name" maxlength="40" placeholder="Ex.: Toalha da Ana">
+<label class="t">Bastidor (cm)</label>
+<div class="seg"><button type="button" class="on" data-w="100" data-h="100">10×10</button><button type="button" data-w="130" data-h="180">13×18</button><button type="button" data-w="160" data-h="260">16×26</button></div>
+<label class="t">Máximo de cores: <b id="nc">6</b></label>
+<input type="range" name="color_count" min="1" max="12" value="6" oninput="nc.textContent=this.value">
+<details><summary>Ajustes</summary>
+<label class="t">Largura máxima (mm)</label><input type="number" name="width_mm" value="100" min="10" max="180">
+<label class="t">Altura máxima (mm)</label><input type="number" name="height_mm" value="100" min="10" max="300">
+<label class="t">Girar (graus)</label><input type="number" name="rotate_deg" value="0" min="-15" max="15" step="0.1">
+<label class="chk"><input type="checkbox" name="hollow" value="true">Não bordar o branco (bom para nomes)</label>
+</details>
+<button class="btn" id="ir">Gerar bordado</button>
+</form>
+<div id="barra" hidden></div><p id="msg" role="status"></p>
+<section id="res" hidden>
+<img id="previa" alt="Prévia do bordado">
+<div class="nums" id="nums"></div>
+<ul id="avisos"></ul>
+<a class="btn" id="baixar">Baixar .pes</a>
+</section>
 <script>
-function bast(w,h){f.width_mm.value=w;f.height_mm.value=h}
-f.onsubmit=async e=>{e.preventDefault();s.textContent="Gerando... pode levar um minuto.";p.hidden=d.hidden=true;
-try{const r=await fetch("/api/preview",{method:"POST",body:new FormData(f)});const j=await r.json();
-if(!r.ok)throw new Error(typeof j.detail=="string"?j.detail:"Dados inválidos.");
-p.src="data:image/png;base64,"+j.previa;d.href="data:application/octet-stream;base64,"+j.pes;d.download=j.nome+".pes";d.textContent="Baixar "+d.download;p.hidden=d.hidden=false;
-const m=j.relatorio;s.textContent=`${m.largura_mm} x ${m.altura_mm} mm, ${m.pontos} pontos, ${m.cores} cores. ${m.avisos.join(" ")}`}
-catch(x){s.textContent="Erro: "+x.message}}
-</script></html>
+const $=i=>document.getElementById(i);
+document.querySelectorAll(".seg button").forEach(b=>b.onclick=()=>{
+  document.querySelector(".seg .on")?.classList.remove("on");b.classList.add("on");
+  f.width_mm.value=b.dataset.w;f.height_mm.value=b.dataset.h});
+$("img").onchange=e=>{const a=e.target.files[0];if(!a)return;
+  $("mini").src=URL.createObjectURL(a);$("mini").hidden=false;$("dica").hidden=true;$("res").hidden=true;$("msg").textContent=""};
+f.onsubmit=async e=>{e.preventDefault();
+  const dados=new FormData(f);
+  $("ir").disabled=true;$("barra").hidden=false;$("res").hidden=true;$("msg").textContent="Desenhando os pontos…";
+  try{
+    const r=await fetch("/api/preview",{method:"POST",body:dados});
+    const j=await r.json().catch(()=>({detail:"O servidor não respondeu. Tente de novo."}));
+    if(!r.ok)throw new Error(typeof j.detail=="string"?j.detail:"Confira os valores.");
+    const m=j.relatorio;
+    $("previa").src="data:image/png;base64,"+j.previa;
+    $("baixar").href="data:application/octet-stream;base64,"+j.pes;
+    $("baixar").download=j.nome+".pes";$("baixar").textContent="Baixar "+j.nome+".pes";
+    $("nums").innerHTML=[[m.largura_mm+" × "+m.altura_mm,"mm"],[m.pontos,"pontos"],["~"+Math.round(m.tempo_min),"minutos"]].map(([v,n])=>"<div>"+v+"<small>"+n+"</small></div>").join("");
+    $("avisos").innerHTML="";m.avisos.forEach(t=>{const li=document.createElement("li");li.textContent=t;$("avisos").append(li)});
+    $("msg").textContent="";$("res").hidden=false;$("res").scrollIntoView({behavior:"smooth"});
+  }catch(x){$("msg").textContent=x.message}
+  $("ir").disabled=false;$("barra").hidden=true};
+</script></body></html>

@@ -38,8 +38,8 @@ def emendar(caminhos, mascara, ppm):
 
 
 def converter(raw: bytes, largura_mm=100.0, altura_mm=100.0, max_cores=6,
-              espacamento_mm=ESPACAMENTO_MM, remover_fundo=True, nome="bordado", girar=0.0):
-    camadas, ppm = cores.preparar_imagem(raw, largura_mm, altura_mm, max_cores, remover_fundo, girar)
+              espacamento_mm=ESPACAMENTO_MM, remover_fundo=True, nome="bordado", girar=0.0, vazado=False):
+    camadas, ppm = cores.preparar_imagem(raw, largura_mm, altura_mm, max_cores, remover_fundo, girar, vazado)
     blocos, contornos = [], []   # linhas finas vão por último, por cima dos preenchimentos
     for camada in camadas:
         bloco = Bloco(camada.cor)
