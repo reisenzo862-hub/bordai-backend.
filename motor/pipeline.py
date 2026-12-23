@@ -1,7 +1,7 @@
 import math
 
 from . import base, cores, pes, preenchimento, previa, regioes, satin, sequencia, validar
-from .contrato import Bloco, Grupo, ESPACAMENTO_MM
+from .contrato import Bloco, Grupo, Camada, ESPACAMENTO_MM, COMPENSACAO_MM
 
 
 def ordenar(caminhos):
@@ -37,9 +37,29 @@ def emendar(caminhos, mascara, ppm):
     return saida
 
 
+# (espaçamento, compensação de repuxo) — pontos de partida, ajustar com testes no tecido
+TECIDOS = {"normal": (0.40, 0.20), "toalha": (0.38, 0.30), "camiseta": (0.45, 0.30), "bone": (0.42, 0.25)}
+
+
+def trocar_cores(camadas, trocas):
+    """trocas: {índice da camada: "#rrggbb" ou "x" para não bordar}."""
+    saida = []
+    for i, c in enumerate(camadas):
+        v = trocas.get(i)
+        if v == "x":
+            continue
+        if v:
+            c = Camada(tuple(int(v[k:k + 2], 16) for k in (1, 3, 5)), c.mascara)
+        saida.append(c)
+    return saida
+
+
 def converter(raw: bytes, largura_mm=100.0, altura_mm=100.0, max_cores=6,
-              espacamento_mm=ESPACAMENTO_MM, remover_fundo=True, nome="bordado", girar=0.0, vazado=False):
+              espacamento_mm=ESPACAMENTO_MM, remover_fundo=True, nome="bordado", girar=0.0, vazado=False,
+              compensacao_mm=COMPENSACAO_MM, trocas=None):
     camadas, ppm = cores.preparar_imagem(raw, largura_mm, altura_mm, max_cores, remover_fundo, girar, vazado)
+    originais = ["#%02x%02x%02x" % c.cor for c in camadas]
+    camadas = trocar_cores(camadas, trocas or {})
     blocos, contornos = [], []   # linhas finas vão por último, por cima dos preenchimentos
     for camada in camadas:
         bloco = Bloco(camada.cor)
@@ -49,12 +69,14 @@ def converter(raw: bytes, largura_mm=100.0, altura_mm=100.0, max_cores=6,
             if r.tipo == "linha":
                 caminhos = ordenar(base.linha(r.mascara, ppm))
             elif r.tipo == "satin":
-                topo = satin.satinar(r.mascara, ppm, espacamento_mm=espacamento_mm)
+                topo = satin.satinar(r.mascara, ppm, espacamento_mm=espacamento_mm,
+                                     compensacao_mm=compensacao_mm)
                 if topo:
                     caminhos = emendar(ordenar(base.base_satin(r.mascara, ppm)), r.mascara, ppm) + ordenar(topo)
             if not caminhos and r.tipo != "linha":
                 caminhos = emendar(ordenar(base.base_preenchimento(r.mascara, ppm, r.angulo)), r.mascara, ppm) + ordenar(preenchimento.preencher(
-                    r.mascara, ppm, r.angulo, espacamento_mm=espacamento_mm))
+                    r.mascara, ppm, r.angulo, espacamento_mm=espacamento_mm,
+                    compensacao_mm=compensacao_mm))
             if caminhos:
                 (finos if r.tipo == "linha" else bloco).grupos.append(Grupo(caminhos))
         if bloco.grupos:
@@ -71,6 +93,7 @@ def converter(raw: bytes, largura_mm=100.0, altura_mm=100.0, max_cores=6,
         raise ValueError("Não encontrei nada bordável na imagem.")
     comandos, paleta = sequencia.montar_comandos(blocos)
     return {
+        "camadas": originais,
         "pes": pes.exportar(comandos, paleta, nome),
         "previa": previa.renderizar(comandos, paleta),
         "relatorio": validar.relatorio(comandos, paleta, bastidor=(largura_mm, altura_mm)),

@@ -19,6 +19,7 @@ input:focus{border-color:#fff}
 .seg{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;background:#111;border-radius:14px;padding:4px}
 button{font:inherit;cursor:pointer;border:0;transition:.2s}
 button:active{transform:scale(.97)}
+.seg.abas button{padding:11px}
 .seg button{background:none;color:#888;padding:11px;border-radius:11px}
 .seg button.on{background:#fff;color:#000;font-weight:600}
 input[type=range]{width:100%;accent-color:#fff}
@@ -38,18 +39,39 @@ details{margin-top:22px}summary{color:#888;cursor:pointer}
 .nums{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:8px}
 .nums div{background:#111;border-radius:14px;padding:12px;text-align:center;font-weight:600}
 .nums small{display:block;color:#888;font-weight:400;font-size:12px}
+select{width:100%;background:#111;color:#fff;border:1px solid #222;border-radius:14px;padding:14px;font:inherit}
+.abas{grid-template-columns:repeat(var(--n,2),1fr);margin-bottom:18px}
+input[type=color]{width:100%;height:48px;background:#111;border:0;border-radius:14px;padding:6px}
+.linha{display:flex;gap:8px;align-items:center;margin-top:8px}.linha i{width:36px;height:36px;border-radius:10px;border:1px solid #444;flex:none}.linha select{padding:9px}
 ul{color:#aaa;font-size:14px;margin-top:14px;padding-left:18px}
 </style></head><body>
 <header><h1>BordAI</h1><p>Sua imagem vira bordado.</p></header>
+<div class="seg abas" id="abas"><button type="button" class="on" data-m="imagem">Imagem</button><button type="button" data-m="nome">Nome</button><button type="button" data-m="ideia" hidden>Ideia (IA)</button></div>
 <form id="f">
+<div data-so="ideia" hidden>
+<label class="t">O que você quer bordar?</label><input type="text" id="pedido" maxlength="300" placeholder="Ex.: ursinho com laço">
+<label class="t">Senha da IA</label><input type="text" id="senha" autocomplete="off">
+<button type="button" class="btn" id="criar">Criar desenho</button>
+</div>
+<div data-so="imagem ideia">
 <label id="zona" for="img"><img id="mini" alt="" hidden><span id="dica">Toque para escolher a imagem</span></label>
-<input class="arq" id="img" type="file" name="image" accept="image/png,image/jpeg" required>
+<input class="arq" id="img" type="file" name="image" accept="image/png,image/jpeg">
+</div>
+<div data-so="imagem nome ideia">
+<label class="t" id="rot">Nome junto do desenho (opcional)</label>
+<input type="text" name="text" maxlength="30" placeholder="Ex.: Ana Clara">
+<div style="display:grid;grid-template-columns:2fr 1fr;gap:8px;margin-top:8px"><select name="font"><option value="reta">Letra reta</option><option value="elegante">Elegante</option><option value="infantil">Infantil</option><option value="forte">Forte</option></select><input type="color" name="text_color" value="#1a3a8a" aria-label="Cor do nome"></div>
+</div>
+<div data-so="nome" hidden><label class="t">Altura do nome (mm)</label><input type="number" name="letter_mm" value="30" min="10" max="120"></div>
 <label class="t">Nome do bordado</label>
 <input type="text" name="name" maxlength="40" placeholder="Ex.: Toalha da Ana">
 <label class="t">Bastidor (cm)</label>
 <div class="seg"><button type="button" class="on" data-w="100" data-h="100">10×10</button><button type="button" data-w="130" data-h="180">13×18</button><button type="button" data-w="160" data-h="260">16×26</button></div>
+<label class="t">Tecido</label><select name="fabric"><option value="normal">Algodão / brim</option><option value="toalha">Toalha</option><option value="camiseta">Camiseta (malha)</option><option value="bone">Boné</option></select>
+<div data-so="imagem ideia">
 <label class="t">Máximo de cores: <b id="nc">6</b></label>
 <input type="range" name="color_count" min="1" max="12" value="6" oninput="nc.textContent=this.value">
+</div>
 <details><summary>Ajustes</summary>
 <label class="t">Largura máxima (mm)</label><input type="number" name="width_mm" value="100" min="10" max="180">
 <label class="t">Altura máxima (mm)</label><input type="number" name="height_mm" value="100" min="10" max="300">
@@ -62,30 +84,52 @@ ul{color:#aaa;font-size:14px;margin-top:14px;padding-left:18px}
 <section id="res" hidden>
 <img id="previa" alt="Prévia do bordado">
 <div class="nums" id="nums"></div>
+<label class="t">Linhas (troque ou tire uma cor)</label><div id="cores"></div>
 <ul id="avisos"></ul>
 <a class="btn" id="baixar">Baixar .pes</a>
 </section>
 <script>
 const $=i=>document.getElementById(i);
-document.querySelectorAll(".seg button").forEach(b=>b.onclick=()=>{
-  document.querySelector(".seg .on")?.classList.remove("on");b.classList.add("on");
-  f.width_mm.value=b.dataset.w;f.height_mm.value=b.dataset.h});
-$("img").onchange=e=>{const a=e.target.files[0];if(!a)return;
-  $("mini").src=URL.createObjectURL(a);$("mini").hidden=false;$("dica").hidden=true;$("res").hidden=true;$("msg").textContent=""};
-f.onsubmit=async e=>{e.preventDefault();
-  const dados=new FormData(f);
-  $("ir").disabled=true;$("barra").hidden=false;$("res").hidden=true;$("msg").textContent="Desenhando os pontos…";
-  try{
-    const r=await fetch("/api/preview",{method:"POST",body:dados});
-    const j=await r.json().catch(()=>({detail:"O servidor não respondeu. Tente de novo."}));
-    if(!r.ok)throw new Error(typeof j.detail=="string"?j.detail:"Confira os valores.");
-    const m=j.relatorio;
+const NOMES={"#f0f0f0":"Branco","#000000":"Preto"};
+let modo="imagem",linhas=[],trocas={},feitaPela=null;
+fetch("/api/config").then(r=>r.json()).then(c=>{linhas=c.linhas;if(c.ia){document.querySelector('[data-m=ideia]').hidden=false;$("abas").style.setProperty("--n",3)}}).catch(()=>{});
+function mostrar(){document.querySelectorAll("[data-so]").forEach(e=>e.hidden=!e.dataset.so.split(" ").includes(modo));
+  $("rot").textContent=modo=="nome"?"Nome para bordar":"Nome junto do desenho (opcional)"}
+function limpar(){trocas={};$("res").hidden=true;$("msg").textContent=""}
+$("abas").querySelectorAll("button").forEach(b=>b.onclick=()=>{$("abas").querySelector(".on").classList.remove("on");b.classList.add("on");modo=b.dataset.m;limpar();mostrar()});
+const hoop=document.querySelectorAll("button[data-w]");
+hoop.forEach(b=>b.onclick=()=>{b.parentNode.querySelector(".on")?.classList.remove("on");b.classList.add("on");f.width_mm.value=b.dataset.w;f.height_mm.value=b.dataset.h});
+function miniatura(a){$("mini").src=URL.createObjectURL(a);$("mini").hidden=false;$("dica").hidden=true}
+$("img").onchange=e=>{feitaPela=null;if(e.target.files[0]){miniatura(e.target.files[0]);limpar()}};
+async function enviar(rota,dados){const r=await fetch(rota,{method:"POST",body:dados});
+  const j=await r.json().catch(()=>({detail:"O servidor não respondeu. Tente de novo."}));
+  if(!r.ok)throw new Error(typeof j.detail=="string"?j.detail:"Confira os valores.");return j}
+async function ocupado(texto,fn){$("ir").disabled=$("criar").disabled=true;$("barra").hidden=false;$("msg").textContent=texto;
+  try{await fn();$("msg").textContent=""}catch(x){$("msg").textContent=x.message}
+  $("ir").disabled=$("criar").disabled=false;$("barra").hidden=true}
+$("criar").onclick=()=>ocupado("A IA está desenhando…",async()=>{const d=new FormData();d.append("prompt",$("pedido").value);d.append("password",$("senha").value);
+  const j=await enviar("/api/ideia",d),b=await (await fetch("data:image/png;base64,"+j.imagem)).blob();
+  feitaPela=new File([b],"ideia.png",{type:b.type});miniatura(feitaPela);limpar()});
+function cores(camadas){$("cores").innerHTML="";camadas.forEach((c,i)=>{
+  const atual=trocas[i]||c,d=document.createElement("div");d.className="linha";
+  const q=document.createElement("i");q.style.background=atual=="x"?"transparent":atual;
+  const s=document.createElement("select");s.add(new Option("Cor da imagem",""));s.add(new Option("Não bordar","x"));
+  linhas.forEach((h,n)=>s.add(new Option("Linha "+(n+1)+(NOMES[h]?" · "+NOMES[h]:""),h)));
+  s.value=trocas[i]||"";s.onchange=()=>{if(s.value)trocas[i]=s.value;else delete trocas[i];f.requestSubmit()};
+  d.append(q,s);$("cores").append(d)})}
+f.onsubmit=e=>{e.preventDefault();
+  const dados=new FormData(f),arq=feitaPela||$("img").files[0];
+  if(modo=="nome"){dados.delete("image");if(!f.text.value.trim()){$("msg").textContent="Digite o nome.";return}}
+  else{if(!arq){$("msg").textContent=modo=="ideia"?"Crie o desenho primeiro.":"Escolha uma imagem.";return}dados.set("image",arq)}
+  dados.set("colors",Object.entries(trocas).map(([i,v])=>i+":"+v).join(","));
+  ocupado("Desenhando os pontos…",async()=>{
+    const j=await enviar(modo=="nome"?"/api/nome":"/api/preview",dados),m=j.relatorio;
     $("previa").src="data:image/png;base64,"+j.previa;
     $("baixar").href="data:application/octet-stream;base64,"+j.pes;
     $("baixar").download=j.nome+".pes";$("baixar").textContent="Baixar "+j.nome+".pes";
     $("nums").innerHTML=[[m.largura_mm+" × "+m.altura_mm,"mm"],[m.pontos,"pontos"],["~"+Math.round(m.tempo_min),"minutos"]].map(([v,n])=>"<div>"+v+"<small>"+n+"</small></div>").join("");
-    $("avisos").innerHTML="";m.avisos.forEach(t=>{const li=document.createElement("li");li.textContent=t;$("avisos").append(li)});
-    $("msg").textContent="";$("res").hidden=false;$("res").scrollIntoView({behavior:"smooth"});
-  }catch(x){$("msg").textContent=x.message}
-  $("ir").disabled=false;$("barra").hidden=true};
+    cores(j.camadas);
+    $("avisos").innerHTML="";const av=[...m.avisos];if(f.fabric.value=="toalha")av.push("Toalha: use entretela atrás e filme solúvel por cima.");
+    av.forEach(t=>{const li=document.createElement("li");li.textContent=t;$("avisos").append(li)});
+    $("res").hidden=false;$("res").scrollIntoView({behavior:"smooth"})})};
 </script></body></html>

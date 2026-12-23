@@ -1,5 +1,7 @@
 import asyncio
 import base64
+import hmac
+import os
 import pathlib
 import re
 import unicodedata
@@ -8,7 +10,8 @@ from fastapi import FastAPI, File, Form, HTTPException, UploadFile
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import FileResponse, HTMLResponse, Response
 
-from motor.pipeline import converter
+from motor import ia, pes, texto
+from motor.pipeline import TECIDOS, converter
 
 app = FastAPI(title="BordAI API", version="2.0.0")
 LIMITE = 10 * 1024 * 1024
@@ -44,32 +47,67 @@ def limpar_nome(nome):
     return s[:40] or "bordado"
 
 
-async def _converter(image, width_mm, height_mm, color_count, spacing, nome="bordado", girar=0.0, vazado=False):
-    if not (10 <= width_mm <= 400 and 10 <= height_mm <= 400 and 1 <= color_count <= 15):
-        raise HTTPException(422, "Tamanho de 10 a 400 mm e cores de 1 a 15.")
-    if not -15 <= girar <= 15:
-        raise HTTPException(422, "Giro de -15 a 15 graus.")
-    # o app antigo manda espaçamentos ralos (1 mm ou mais); limita para o preenchimento ficar fechado
-    spacing = min(max(spacing, 0.35), 0.5)
+def ler_trocas(valor):
+    """"0:#ff0000,2:x" -> {0: "#ff0000", 2: "x"}; a cor vira a linha Brother mais próxima."""
+    if not valor:
+        return {}
+    if not re.fullmatch(r"(\d{1,2}:(x|#[0-9a-fA-F]{6}))(,\d{1,2}:(x|#[0-9a-fA-F]{6}))*", valor):
+        raise HTTPException(422, "Troca de cores inválida.")
+    saida = {}
+    for item in valor.split(","):
+        i, v = item.split(":")
+        saida[int(i)] = v if v == "x" else v.lower()
+    return saida
+
+
+async def ler_imagem(image):
     raw = await image.read(LIMITE + 1)
     if len(raw) > LIMITE:
         raise HTTPException(413, "Imagem maior que 10 MB.")
     if not raw.startswith((b"\x89PNG", b"\xff\xd8\xff")):
         raise HTTPException(415, "Envie PNG ou JPEG.")
+    return raw
+
+
+async def gerar(raw, width_mm, height_mm, color_count, spacing, nome="bordado", girar=0.0,
+                vazado=False, tecido="normal", trocas=""):
+    if not (10 <= width_mm <= 400 and 10 <= height_mm <= 400 and 1 <= color_count <= 15):
+        raise HTTPException(422, "Tamanho de 10 a 400 mm e cores de 1 a 15.")
+    if not -15 <= girar <= 15:
+        raise HTTPException(422, "Giro de -15 a 15 graus.")
+    if tecido not in TECIDOS:
+        raise HTTPException(422, "Tecido desconhecido.")
+    # o app antigo manda espaçamentos ralos (1 mm ou mais); limita para o preenchimento ficar fechado
+    spacing = min(max(spacing, 0.35), 0.5)
+    compensacao = TECIDOS[tecido][1]
+    if tecido != "normal":
+        spacing = TECIDOS[tecido][0]
+    mudancas = ler_trocas(trocas)
     try:
         async with FILA:
             return await run_in_threadpool(converter, raw, width_mm, height_mm, color_count, spacing, True,
-                                           limpar_nome(nome), girar, vazado)
+                                           limpar_nome(nome), girar, vazado, compensacao, mudancas)
     except ValueError as e:
         raise HTTPException(422, str(e)) from e
+
+
+def resposta(r, nome):
+    return {"previa": base64.b64encode(r["previa"]).decode(), "pes": base64.b64encode(r["pes"]).decode(),
+            "relatorio": r["relatorio"], "camadas": r["camadas"], "nome": limpar_nome(nome)}
+
+
+@app.get("/api/config")
+def config():
+    return {"ia": ia.disponivel(), "linhas": ["#%02x%02x%02x" % c for c in pes.PALETA]}
 
 
 @app.post("/api/convert")
 async def convert(image: UploadFile = File(...), width_mm: float = Form(100), height_mm: float = Form(100),
                   color_count: int = Form(6), stitch_spacing_mm: float = Form(0.4),
                   name: str = Form("bordado"), rotate_deg: float = Form(0.0),
-                  hollow: bool = Form(False)):
-    r = await _converter(image, width_mm, height_mm, color_count, stitch_spacing_mm, name, rotate_deg, hollow)
+                  hollow: bool = Form(False), fabric: str = Form("normal")):
+    r = await gerar(await ler_imagem(image), width_mm, height_mm, color_count, stitch_spacing_mm,
+                    name, rotate_deg, hollow, fabric)
     m = r["relatorio"]
     return Response(r["pes"], media_type="application/octet-stream", headers={
         "Content-Disposition": f'attachment; filename="{limpar_nome(name)}.pes"',
@@ -81,8 +119,53 @@ async def convert(image: UploadFile = File(...), width_mm: float = Form(100), he
 async def preview(image: UploadFile = File(...), width_mm: float = Form(100), height_mm: float = Form(100),
                   color_count: int = Form(6), stitch_spacing_mm: float = Form(0.4),
                   name: str = Form("bordado"), rotate_deg: float = Form(0.0),
-                  hollow: bool = Form(False)):
-    r = await _converter(image, width_mm, height_mm, color_count, stitch_spacing_mm, name, rotate_deg, hollow)
-    return {"previa": base64.b64encode(r["previa"]).decode(),
-            "pes": base64.b64encode(r["pes"]).decode(), "relatorio": r["relatorio"],
-            "nome": limpar_nome(name)}
+                  hollow: bool = Form(False), fabric: str = Form("normal"), colors: str = Form(""),
+                  text: str = Form(""), font: str = Form("reta"), text_color: str = Form("#000000")):
+    raw = await ler_imagem(image)
+    if text.strip():
+        raw = await montar(texto.juntar, raw, text.strip()[:30], font, cor_valida(text_color))
+    r = await gerar(raw, width_mm, height_mm, color_count, stitch_spacing_mm, name, rotate_deg,
+                    hollow, fabric, colors)
+    return resposta(r, name)
+
+
+def cor_valida(cor):
+    if not re.fullmatch(r"#[0-9a-fA-F]{6}", cor) or cor.lower() == "#ffffff":
+        raise HTTPException(422, "Escolha uma cor de linha diferente do branco.")
+    return cor
+
+
+async def montar(funcao, *args):
+    try:
+        async with FILA:
+            return await run_in_threadpool(funcao, *args)
+    except ValueError as e:
+        raise HTTPException(422, str(e)) from e
+
+
+@app.post("/api/nome")
+async def nome_bordado(text: str = Form(...), font: str = Form("reta"), text_color: str = Form("#000000"),
+                       letter_mm: float = Form(30), width_mm: float = Form(100), height_mm: float = Form(100),
+                       fabric: str = Form("normal"), colors: str = Form(""), name: str = Form("")):
+    text = text.strip()[:30]
+    if not text or not 10 <= letter_mm <= 120:
+        raise HTTPException(422, "Digite o nome e uma altura de 10 a 120 mm.")
+    raw = await montar(texto.imagem_do_nome, text, font, cor_valida(text_color))
+    nome = name.strip() or text
+    r = await gerar(raw, width_mm, max(10, min(letter_mm, height_mm)), 1, 0.4, nome, 0.0, True, fabric, colors)
+    return resposta(r, nome)
+
+
+@app.post("/api/ideia")
+async def ideia(prompt: str = Form(...), password: str = Form("")):
+    if not ia.disponivel():
+        raise HTTPException(503, "A IA ainda não foi ligada no servidor.")
+    if not hmac.compare_digest(password.encode(), os.environ["BORDAI_SENHA"].encode()):
+        raise HTTPException(401, "Senha errada.")
+    if not prompt.strip():
+        raise HTTPException(422, "Descreva o desenho.")
+    try:
+        img = await run_in_threadpool(ia.criar_imagem, prompt.strip())
+    except ValueError as e:
+        raise HTTPException(502, str(e)) from e
+    return {"imagem": base64.b64encode(img).decode()}
