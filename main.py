@@ -10,7 +10,7 @@ from fastapi import FastAPI, File, Form, HTTPException, UploadFile
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import FileResponse, HTMLResponse, Response
 
-from motor import ia, pes, texto
+from motor import contorno, ia, pes, texto
 from motor.pipeline import TECIDOS, converter
 
 app = FastAPI(title="BordAI API", version="2.0.0")
@@ -70,7 +70,11 @@ async def ler_imagem(image):
 
 
 async def gerar(raw, width_mm, height_mm, color_count, spacing, nome="bordado", girar=0.0,
-                vazado=False, tecido="normal", trocas=""):
+                vazado=False, tecido="normal", trocas="", borda="nao", borda_cor="#000000",
+                borda_largura="medio"):
+    if (borda not in ("nao", "fora", "tudo") or borda_largura not in contorno.LARGURAS_MM
+            or not re.fullmatch(r"#[0-9a-fA-F]{6}", borda_cor)):
+        raise HTTPException(422, "Contorno inválido.")
     if not (10 <= width_mm <= 400 and 10 <= height_mm <= 400 and 1 <= color_count <= 15):
         raise HTTPException(422, "Tamanho de 10 a 400 mm e cores de 1 a 15.")
     if not -15 <= girar <= 15:
@@ -86,7 +90,8 @@ async def gerar(raw, width_mm, height_mm, color_count, spacing, nome="bordado", 
     try:
         async with FILA:
             return await run_in_threadpool(converter, raw, width_mm, height_mm, color_count, spacing, True,
-                                           limpar_nome(nome), girar, vazado, compensacao, mudancas)
+                                           limpar_nome(nome), girar, vazado, compensacao, mudancas,
+                                           borda, borda_cor, borda_largura)
     except ValueError as e:
         raise HTTPException(422, str(e)) from e
 
@@ -121,12 +126,14 @@ async def preview(image: UploadFile = File(...), width_mm: float = Form(100), he
                   color_count: int = Form(6), stitch_spacing_mm: float = Form(0.4),
                   name: str = Form("bordado"), rotate_deg: float = Form(0.0),
                   hollow: bool = Form(False), fabric: str = Form("normal"), colors: str = Form(""),
-                  text: str = Form(""), font: str = Form("reta"), text_color: str = Form("#000000")):
+                  text: str = Form(""), font: str = Form("reta"), text_color: str = Form("#000000"),
+                  outline: str = Form("nao"), outline_color: str = Form("#000000"),
+                  outline_width: str = Form("medio")):
     raw = await ler_imagem(image)
     if text.strip():
         raw = await montar(texto.juntar, raw, text.strip()[:30], font, cor_valida(text_color))
     r = await gerar(raw, width_mm, height_mm, color_count, stitch_spacing_mm, name, rotate_deg,
-                    hollow, fabric, colors)
+                    hollow, fabric, colors, outline, outline_color, outline_width)
     return resposta(r, name)
 
 
@@ -147,13 +154,16 @@ async def montar(funcao, *args):
 @app.post("/api/nome")
 async def nome_bordado(text: str = Form(...), font: str = Form("reta"), text_color: str = Form("#000000"),
                        letter_mm: float = Form(30), width_mm: float = Form(100), height_mm: float = Form(100),
-                       fabric: str = Form("normal"), colors: str = Form(""), name: str = Form("")):
+                       fabric: str = Form("normal"), colors: str = Form(""), name: str = Form(""),
+                       outline: str = Form("nao"), outline_color: str = Form("#000000"),
+                       outline_width: str = Form("medio")):
     text = text.strip()[:30]
     if not text or not 10 <= letter_mm <= 120:
         raise HTTPException(422, "Digite o nome e uma altura de 10 a 120 mm.")
     raw = await montar(texto.imagem_do_nome, text, font, cor_valida(text_color))
     nome = name.strip() or text
-    r = await gerar(raw, width_mm, max(10, min(letter_mm, height_mm)), 1, 0.4, nome, 0.0, True, fabric, colors)
+    r = await gerar(raw, width_mm, max(10, min(letter_mm, height_mm)), 1, 0.4, nome, 0.0, True, fabric, colors,
+                    outline, outline_color, outline_width)
     return resposta(r, nome)
 
 

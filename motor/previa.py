@@ -20,12 +20,15 @@ def _tecido(larg, alt, escala, rng):
     return np.clip(relevo[..., None] + np.float32(TECIDO_RGB), 0, 255).astype(np.uint8)
 
 
-def renderizar(comandos, cores_rgb, escala_px_mm=8):
+def renderizar(comandos, cores_rgb, escala_px_mm=None):
     """Devolve os bytes de um PNG recortado no desenho (com margem). Saltos não aparecem."""
     seg = list(segmentos(comandos))
     pts = np.array([p for _, a, b in seg for p in (a, b)] or [(0.0, 0.0)], float)
     origem = pts.min(axis=0) - MARGEM_MM
-    larg, alt = (int(v) for v in np.ceil((pts.max(axis=0) + MARGEM_MM - origem) * escala_px_mm))
+    tamanho = pts.max(axis=0) + MARGEM_MM - origem
+    if escala_px_mm is None:            # o mais nítido que cabe em ~2 megapixels
+        escala_px_mm = float(np.clip(math.sqrt(2_200_000 / (tamanho[0] * tamanho[1])), 7, 14))
+    larg, alt = (int(v) for v in np.ceil(tamanho * escala_px_mm))
     rng = np.random.default_rng(0)      # mesma entrada, mesma imagem
 
     # superamostragem para suavizar as bordas (menor em imagens grandes, para poupar memória)

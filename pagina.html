@@ -44,7 +44,18 @@ select{width:100%;background:#111;color:#fff;border:1px solid #222;border-radius
 input[type=color]{width:100%;height:48px;background:#111;border:0;border-radius:14px;padding:6px}
 .linha{display:flex;gap:8px;align-items:center;margin-top:8px}.linha i{width:36px;height:36px;border-radius:10px;border:1px solid #444;flex:none}.linha select{padding:9px}
 ul{color:#aaa;font-size:14px;margin-top:14px;padding-left:18px}
+#previa{cursor:zoom-in;animation:surge .45s ease both}
+#res:not([hidden]),[data-so]:not([hidden]){animation:surge .35s ease both}
+@keyframes surge{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+button,.btn,select,input{transition:transform .12s ease,background .2s,color .2s}
+button:active,.btn:active{transform:scale(.97)}
+html{scroll-behavior:smooth;-webkit-tap-highlight-color:transparent}
+#lupa{position:fixed;inset:0;background:#000;overflow:auto;z-index:9;touch-action:pan-x pan-y pinch-zoom;animation:surge .25s ease}
+#lupa img{width:250%;max-width:none;display:block}
+#lupa button{position:fixed;top:14px;right:14px;background:#fff;color:#000;border:0;border-radius:99px;padding:10px 18px;font:inherit}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style></head><body>
+<div id="lupa" hidden><button type="button">Fechar</button><img alt="Prévia ampliada"></div>
 <header><h1>BordAI</h1><p>Sua imagem vira bordado.</p></header>
 <div class="seg abas" id="abas"><button type="button" class="on" data-m="imagem">Imagem</button><button type="button" data-m="nome">Nome</button><button type="button" data-m="ideia" hidden>Ideia (IA)</button></div>
 <form id="f">
@@ -72,6 +83,9 @@ ul{color:#aaa;font-size:14px;margin-top:14px;padding-left:18px}
 <label class="t">Máximo de cores: <b id="nc">6</b></label>
 <input type="range" name="color_count" min="1" max="12" value="6" oninput="nc.textContent=this.value">
 </div>
+<label class="t">Contorno</label>
+<div style="display:grid;grid-template-columns:2fr 1fr;gap:8px"><select name="outline" id="contorno"><option value="tudo" selected>Em volta de cada cor</option><option value="fora">Só por fora</option><option value="nao">Sem contorno</option></select><input type="color" name="outline_color" value="#000000" aria-label="Cor do contorno"></div>
+<div style="margin-top:8px"><select name="outline_width" aria-label="Espessura do contorno"><option value="fino">Contorno fino</option><option value="medio" selected>Contorno médio</option><option value="grosso">Contorno grosso</option></select></div>
 <details><summary>Ajustes</summary>
 <label class="t">Largura máxima (mm)</label><input type="number" name="width_mm" value="100" min="10" max="180">
 <label class="t">Altura máxima (mm)</label><input type="number" name="height_mm" value="100" min="10" max="300">
@@ -83,6 +97,7 @@ ul{color:#aaa;font-size:14px;margin-top:14px;padding-left:18px}
 <div id="barra" hidden></div><p id="msg" role="status"></p>
 <section id="res" hidden>
 <img id="previa" alt="Prévia do bordado">
+<p style="text-align:center;color:#888;font-size:13px;margin-top:6px">Toque na imagem para ampliar</p>
 <div class="nums" id="nums"></div>
 <label class="t">Ordem das linhas na máquina</label><div id="ordem"></div>
 <label class="t">Trocar ou tirar uma cor</label><div id="cores"></div>
@@ -91,12 +106,14 @@ ul{color:#aaa;font-size:14px;margin-top:14px;padding-left:18px}
 </section>
 <script>
 const $=i=>document.getElementById(i);
+$("previa").onclick=()=>{$("lupa").querySelector("img").src=$("previa").src;$("lupa").hidden=false};
+$("lupa").querySelector("button").onclick=()=>$("lupa").hidden=true;
 let modo="imagem",linhas=[],nomes=[],trocas={},feitaPela=null;
 fetch("/api/config").then(r=>r.json()).then(c=>{linhas=c.linhas;nomes=c.nomes;if(c.ia){document.querySelector('[data-m=ideia]').hidden=false;$("abas").style.setProperty("--n",3)}}).catch(()=>{});
 function mostrar(){document.querySelectorAll("[data-so]").forEach(e=>e.hidden=!e.dataset.so.split(" ").includes(modo));
   $("rot").textContent=modo=="nome"?"Nome para bordar":"Nome junto do desenho (opcional)"}
 function limpar(){trocas={};$("res").hidden=true;$("msg").textContent=""}
-$("abas").querySelectorAll("button").forEach(b=>b.onclick=()=>{$("abas").querySelector(".on").classList.remove("on");b.classList.add("on");modo=b.dataset.m;limpar();mostrar()});
+$("abas").querySelectorAll("button").forEach(b=>b.onclick=()=>{$("abas").querySelector(".on").classList.remove("on");b.classList.add("on");modo=b.dataset.m;$("contorno").value=modo=="nome"?"nao":"tudo";limpar();mostrar()});
 const hoop=document.querySelectorAll("button[data-w]");
 hoop.forEach(b=>b.onclick=()=>{b.parentNode.querySelector(".on")?.classList.remove("on");b.classList.add("on");f.width_mm.value=b.dataset.w;f.height_mm.value=b.dataset.h});
 function miniatura(a){$("mini").src=URL.createObjectURL(a);$("mini").hidden=false;$("dica").hidden=true}

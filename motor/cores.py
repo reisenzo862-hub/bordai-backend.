@@ -83,7 +83,9 @@ def preparar_imagem(raw, largura_mm, altura_mm, max_cores=6, remover_fundo=True,
     esc = min((largura_mm - 1) * ppm / (x1 - x0), (altura_mm - 1) * ppm / (y1 - y0))
     tam = (max(1, round((x1 - x0) * esc)), max(1, round((y1 - y0) * esc)))
     rgb = cv2.resize(rgb[y0:y1, x0:x1], tam, interpolation=cv2.INTER_LINEAR)
-    frente = cv2.resize(frente[y0:y1, x0:x1].astype(np.uint8), tam, interpolation=cv2.INTER_NEAREST) > 0
+    # borda lisa: amplia em tons de cinza e corta no meio, sem os degraus do "vizinho mais próximo"
+    suave = cv2.resize(frente[y0:y1, x0:x1].astype(np.uint8) * 255, tam, interpolation=cv2.INTER_LINEAR)
+    frente = cv2.GaussianBlur(suave, (3, 3), 0) > 127
     rgb = np.pad(rgb, ((5, 5), (5, 5), (0, 0)), constant_values=255)
     frente = np.pad(frente, 5)
     lab = cv2.cvtColor(rgb, cv2.COLOR_RGB2LAB).astype(np.float32)

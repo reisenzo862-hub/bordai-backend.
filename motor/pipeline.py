@@ -1,6 +1,6 @@
 import math
 
-from . import base, cores, pes, preenchimento, previa, regioes, satin, seguranca, sequencia, validar
+from . import base, contorno, cores, pes, preenchimento, previa, regioes, satin, seguranca, sequencia, validar
 from .contrato import Bloco, Grupo, Camada, ESPACAMENTO_MM, COMPENSACAO_MM
 
 
@@ -56,8 +56,11 @@ def trocar_cores(camadas, trocas):
 
 def _converter(raw: bytes, largura_mm=100.0, altura_mm=100.0, max_cores=6,
               espacamento_mm=ESPACAMENTO_MM, remover_fundo=True, nome="bordado", girar=0.0, vazado=False,
-              compensacao_mm=COMPENSACAO_MM, trocas=None):
-    camadas, ppm = cores.preparar_imagem(raw, largura_mm, altura_mm, max_cores, remover_fundo, girar, vazado)
+              compensacao_mm=COMPENSACAO_MM, trocas=None, borda="nao", borda_cor="#000000",
+              borda_largura="medio"):
+    folga = 0.0 if borda == "nao" else contorno.LARGURAS_MM[borda_largura]   # o contorno sobra para fora
+    camadas, ppm = cores.preparar_imagem(raw, largura_mm - folga, altura_mm - folga, max_cores,
+                                         remover_fundo, girar, vazado)
     originais = ["#%02x%02x%02x" % c.cor for c in camadas]
     camadas = trocar_cores(camadas, trocas or {})
     blocos, contornos = [], []   # linhas finas vão por último, por cima dos preenchimentos
@@ -89,6 +92,11 @@ def _converter(raw: bytes, largura_mm=100.0, altura_mm=100.0, max_cores=6,
         blocos.sort(key=lambda b: b.cor == cor)      # ordenação estável
         contornos.sort(key=lambda b: b.cor != cor)
     blocos += contornos
+    if borda != "nao":
+        cor = tuple(int(borda_cor[k:k + 2], 16) for k in (1, 3, 5))
+        grupos = contorno.grupos(camadas, ppm, 0.45, borda_largura, borda == "tudo", cor)
+        if grupos:
+            blocos.append(Bloco(cor, grupos))
     if not blocos:
         raise ValueError("Não encontrei nada bordável na imagem.")
     comandos, paleta = sequencia.montar_comandos(blocos)
@@ -106,12 +114,12 @@ DENSIDADE_PERIGOSA = 12.0    # mm de linha por mm²
 
 def converter(raw: bytes, largura_mm=100.0, altura_mm=100.0, max_cores=6, espacamento_mm=ESPACAMENTO_MM,
               remover_fundo=True, nome="bordado", girar=0.0, vazado=False, compensacao_mm=COMPENSACAO_MM,
-              trocas=None):
+              trocas=None, borda="nao", borda_cor="#000000", borda_largura="medio"):
     """Converte e só entrega arquivo aprovado; se ficar denso, tenta de novo com as linhas mais abertas."""
     melhor = None
     for esp in (espacamento_mm, espacamento_mm * 1.2, espacamento_mm * 1.4):
         r = _converter(raw, largura_mm, altura_mm, max_cores, esp, remover_fundo, nome, girar, vazado,
-                       compensacao_mm, trocas)
+                       compensacao_mm, trocas, borda, borda_cor, borda_largura)
         achados = seguranca.problemas(r["pes"])
         densidade = r["relatorio"]["densidade_max"]
         if not achados and (melhor is None or densidade < melhor["relatorio"]["densidade_max"]):
