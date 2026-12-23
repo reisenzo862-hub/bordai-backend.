@@ -1,5 +1,7 @@
 import base64
 import pathlib
+import re
+import unicodedata
 
 from fastapi import FastAPI, File, Form, HTTPException, UploadFile
 from fastapi.concurrency import run_in_threadpool
@@ -33,9 +35,18 @@ def health():
     return {"status": "ok"}
 
 
-async def _converter(image, width_mm, height_mm, color_count, spacing):
+def limpar_nome(nome):
+    """Nome seguro para arquivo e máquina: sem acento nem símbolo."""
+    s = unicodedata.normalize("NFKD", nome).encode("ascii", "ignore").decode()
+    s = re.sub(r"[^A-Za-z0-9 _-]+", "", s).strip()
+    return s[:40] or "bordado"
+
+
+async def _converter(image, width_mm, height_mm, color_count, spacing, nome="bordado", girar=0.0):
     if not (10 <= width_mm <= 400 and 10 <= height_mm <= 400 and 1 <= color_count <= 15):
         raise HTTPException(422, "Tamanho de 10 a 400 mm e cores de 1 a 15.")
+    if not -15 <= girar <= 15:
+        raise HTTPException(422, "Giro de -15 a 15 graus.")
     # o app antigo manda espaçamentos ralos (1 mm ou mais); limita para o preenchimento ficar fechado
     spacing = min(max(spacing, 0.35), 0.5)
     raw = await image.read(LIMITE + 1)
@@ -44,25 +55,29 @@ async def _converter(image, width_mm, height_mm, color_count, spacing):
     if not raw.startswith((b"\x89PNG", b"\xff\xd8\xff")):
         raise HTTPException(415, "Envie PNG ou JPEG.")
     try:
-        return await run_in_threadpool(converter, raw, width_mm, height_mm, color_count, spacing)
+        return await run_in_threadpool(converter, raw, width_mm, height_mm, color_count, spacing, True,
+                                       limpar_nome(nome), girar)
     except ValueError as e:
         raise HTTPException(422, str(e)) from e
 
 
 @app.post("/api/convert")
 async def convert(image: UploadFile = File(...), width_mm: float = Form(100), height_mm: float = Form(100),
-                  color_count: int = Form(6), stitch_spacing_mm: float = Form(0.4)):
-    r = await _converter(image, width_mm, height_mm, color_count, stitch_spacing_mm)
+                  color_count: int = Form(6), stitch_spacing_mm: float = Form(0.4),
+                  name: str = Form("bordado"), rotate_deg: float = Form(0.0)):
+    r = await _converter(image, width_mm, height_mm, color_count, stitch_spacing_mm, name, rotate_deg)
     m = r["relatorio"]
     return Response(r["pes"], media_type="application/octet-stream", headers={
-        "Content-Disposition": 'attachment; filename="bordado.pes"',
+        "Content-Disposition": f'attachment; filename="{limpar_nome(name)}.pes"',
         "X-PES-Stitch-Count": str(m["pontos"]), "X-PES-Color-Count": str(m["cores"]),
         "X-PES-Width-Mm": str(m["largura_mm"]), "X-PES-Height-Mm": str(m["altura_mm"])})
 
 
 @app.post("/api/preview")
 async def preview(image: UploadFile = File(...), width_mm: float = Form(100), height_mm: float = Form(100),
-                  color_count: int = Form(6), stitch_spacing_mm: float = Form(0.4)):
-    r = await _converter(image, width_mm, height_mm, color_count, stitch_spacing_mm)
+                  color_count: int = Form(6), stitch_spacing_mm: float = Form(0.4),
+                  name: str = Form("bordado"), rotate_deg: float = Form(0.0)):
+    r = await _converter(image, width_mm, height_mm, color_count, stitch_spacing_mm, name, rotate_deg)
     return {"previa": base64.b64encode(r["previa"]).decode(),
-            "pes": base64.b64encode(r["pes"]).decode(), "relatorio": r["relatorio"]}
+            "pes": base64.b64encode(r["pes"]).decode(), "relatorio": r["relatorio"],
+            "nome": limpar_nome(name)}

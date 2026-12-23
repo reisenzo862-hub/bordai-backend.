@@ -4,11 +4,13 @@
 <h1>BordAI</h1>
 <form id="f">
 Imagem<input type="file" name="image" accept="image/png,image/jpeg" required>
+Nome do bordado<input type="text" name="name" maxlength="40" placeholder="Ex.: Toalha da Ana">
 Tamanho do bastidor
 <div style="display:flex;gap:8px"><button type="button" onclick="bast(100,100)">10×10</button><button type="button" onclick="bast(130,180)">13×18</button><button type="button" onclick="bast(160,260)">16×26</button></div>
 Largura máxima (mm)<input type="number" name="width_mm" value="100" min="10" max="180">
 Altura máxima (mm)<input type="number" name="height_mm" value="100" min="10" max="300">
 Máximo de cores<input type="number" name="color_count" value="6" min="1" max="12">
+Girar (graus, se ainda ficar torto)<input type="number" name="rotate_deg" value="0" min="-15" max="15" step="0.1">
 <button>Gerar bordado</button></form>
 <p id="s"></p><img id="p" hidden><a id="d" class="b" download="bordado.pes" hidden>Baixar .pes</a>
 <script>
@@ -16,7 +18,7 @@ function bast(w,h){f.width_mm.value=w;f.height_mm.value=h}
 f.onsubmit=async e=>{e.preventDefault();s.textContent="Gerando... pode levar um minuto.";p.hidden=d.hidden=true;
 try{const r=await fetch("/api/preview",{method:"POST",body:new FormData(f)});const j=await r.json();
 if(!r.ok)throw new Error(typeof j.detail=="string"?j.detail:"Dados inválidos.");
-p.src="data:image/png;base64,"+j.previa;d.href="data:application/octet-stream;base64,"+j.pes;p.hidden=d.hidden=false;
+p.src="data:image/png;base64,"+j.previa;d.href="data:application/octet-stream;base64,"+j.pes;d.download=j.nome+".pes";d.textContent="Baixar "+d.download;p.hidden=d.hidden=false;
 const m=j.relatorio;s.textContent=`${m.largura_mm} x ${m.altura_mm} mm, ${m.pontos} pontos, ${m.cores} cores. ${m.avisos.join(" ")}`}
 catch(x){s.textContent="Erro: "+x.message}}
 </script></html>

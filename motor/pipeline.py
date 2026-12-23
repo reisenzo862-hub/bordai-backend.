@@ -38,8 +38,8 @@ def emendar(caminhos, mascara, ppm):
 
 
 def converter(raw: bytes, largura_mm=100.0, altura_mm=100.0, max_cores=6,
-              espacamento_mm=ESPACAMENTO_MM, remover_fundo=True):
-    camadas, ppm = cores.preparar_imagem(raw, largura_mm, altura_mm, max_cores, remover_fundo)
+              espacamento_mm=ESPACAMENTO_MM, remover_fundo=True, nome="bordado", girar=0.0):
+    camadas, ppm = cores.preparar_imagem(raw, largura_mm, altura_mm, max_cores, remover_fundo, girar)
     blocos, contornos = [], []   # linhas finas vão por último, por cima dos preenchimentos
     for camada in camadas:
         bloco = Bloco(camada.cor)
@@ -71,7 +71,7 @@ def converter(raw: bytes, largura_mm=100.0, altura_mm=100.0, max_cores=6,
         raise ValueError("Não encontrei nada bordável na imagem.")
     comandos, paleta = sequencia.montar_comandos(blocos)
     return {
-        "pes": pes.exportar(comandos, paleta),
+        "pes": pes.exportar(comandos, paleta, nome),
         "previa": previa.renderizar(comandos, paleta),
         "relatorio": validar.relatorio(comandos, paleta, bastidor=(largura_mm, altura_mm)),
     }

@@ -21,7 +21,7 @@ def _centrar(comandos):
     cy = (min(p[1] for p in pts) + max(p[1] for p in pts)) / 2
     return [(op, round((x - cx) * 10), round((y - cy) * 10)) for op, x, y in comandos]
 
-def _proprio(comandos, cores):
+def _proprio(comandos, cores, nome="bordado"):
     c = _centrar(comandos)
     corpo = bytearray()
     ax = ay = 0
@@ -48,19 +48,20 @@ def _proprio(comandos, cores):
     xs = [x for op, x, _ in c if op == "PONTO"]
     ys = [y for op, _, y in c if op == "PONTO"]
     idx = [_indice(k) for k in cores]
-    cab = bytearray(b"LA:%-16s\r" % b"BordAI" + b" " * 12 + b"\xff\x00\x06\x26" + b" " * 12)
+    cab = bytearray(b"LA:%-16s\r" % nome[:8].encode("ascii", "replace") + b" " * 12 + b"\xff\x00\x06\x26" + b" " * 12)
     cab += bytes((len(idx) - 1, *idx)) + b" " * (463 - len(idx))
     bloco = bytearray(b"\x00\x00\x00\x00\x00\x31\xff\xf0")
     bloco += struct.pack("<hhhh", max(xs) - min(xs), max(ys) - min(ys), 0x1E0, 0x1B0) + corpo
     bloco[2:5] = len(bloco).to_bytes(3, "little")
     return b"#PES0001" + struct.pack("<I", 22) + bytes(10) + bytes(cab) + bytes(bloco) + bytes(228 * (len(idx) + 1))
 
-def exportar(comandos, cores_rgb):
+def exportar(comandos, cores_rgb, nome="bordado"):
     try:
         import pyembroidery as pe
     except ImportError:
-        return _proprio(comandos, cores_rgb)
+        return _proprio(comandos, cores_rgb, nome)
     p = pe.EmbPattern()
+    p.extras["name"] = nome[:8]
     for k in cores_rgb:
         p.add_thread({"color": (k[0] << 16) | (k[1] << 8) | k[2]})
     ops = {"PONTO": pe.STITCH, "SALTO": pe.JUMP, "CORTE": pe.TRIM, "COR": pe.COLOR_CHANGE}

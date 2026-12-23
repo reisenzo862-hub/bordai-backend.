@@ -7,7 +7,30 @@ from .contrato import Camada
 
 PPM = 10.0
 
-def preparar_imagem(raw, largura_mm, altura_mm, max_cores=6, remover_fundo=True):
+def _inclinacao(rgb, frente):
+    """Graus que o desenho está torto, medidos nas retas quase horizontais/verticais (0 se incerto)."""
+    cinza = cv2.cvtColor(rgb, cv2.COLOR_RGB2GRAY)
+    bordas = cv2.Canny(cinza, 50, 150) | cv2.Canny(frente.astype(np.uint8) * 255, 50, 150)
+    minimo = int(0.12 * max(frente.shape))
+    retas = cv2.HoughLinesP(bordas, 1, np.pi / 1440, 60, minLineLength=minimo, maxLineGap=3)
+    if retas is None:
+        return 0.0
+    r = retas.reshape(-1, 4).astype(float)
+    ang = (np.degrees(np.arctan2(r[:, 3] - r[:, 1], r[:, 2] - r[:, 0])) + 45) % 90 - 45
+    peso = np.hypot(r[:, 2] - r[:, 0], r[:, 3] - r[:, 1])
+    perto = np.abs(ang) <= 5
+    ang, peso = ang[perto], peso[perto]
+    if peso.sum() < 3 * minimo:
+        return 0.0
+    ordem = np.argsort(ang)
+    meio = ang[ordem][np.searchsorted(np.cumsum(peso[ordem]), peso.sum() / 2)]
+    concordam = np.abs(ang - meio) <= 0.6
+    if peso[concordam].sum() < 0.6 * peso.sum():
+        return 0.0
+    return float(np.average(ang[concordam], weights=peso[concordam]))
+
+
+def preparar_imagem(raw, largura_mm, altura_mm, max_cores=6, remover_fundo=True, girar=0.0):
     try:
         im = Image.open(BytesIO(raw))
         if im.width * im.height > 30_000_000:
@@ -38,6 +61,17 @@ def preparar_imagem(raw, largura_mm, altura_mm, max_cores=6, remover_fundo=True)
         frente &= np.isin(rot, np.nonzero(areas >= 0.05 * areas.max())[0])
     if frente.sum() < 50:
         raise ValueError("Não achei um desenho para bordar.")
+    # endireita o desenho e aplica o ajuste manual (girar > 0 = sentido horário)
+    torto = _inclinacao(rgb, frente)
+    giro = (torto if abs(torto) >= 0.15 else 0.0) - girar
+    if giro:
+        m = max(frente.shape) // 8
+        rgb = np.pad(rgb, ((m, m), (m, m), (0, 0)), constant_values=255)
+        frente = np.pad(frente, m)
+        h, w = frente.shape
+        M = cv2.getRotationMatrix2D((w / 2, h / 2), giro, 1.0)
+        rgb = cv2.warpAffine(rgb, M, (w, h), flags=cv2.INTER_CUBIC, borderValue=(255, 255, 255))
+        frente = cv2.warpAffine(frente.astype(np.uint8) * 255, M, (w, h), flags=cv2.INTER_LINEAR) > 127
     ys, xs = np.nonzero(frente)
     y0, y1, x0, x1 = ys.min(), ys.max() + 1, xs.min(), xs.max() + 1
     esc = min((largura_mm - 1) * PPM / (x1 - x0), (altura_mm - 1) * PPM / (y1 - y0))
