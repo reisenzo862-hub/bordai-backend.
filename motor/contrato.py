@@ -8,8 +8,8 @@ PONTO_MM = 3.5          # comprimento de ponto do preenchimento
 PONTO_MAX_MM = 4.0      # máximo de ponto corrido/preenchimento
 SATIN_MAX_MM = 7.0      # largura máxima de coluna satin (um ponto de satin pode ir até isso)
 PONTO_MIN_MM = 0.5
-COMPENSACAO_MM = 0.20   # compensação de repuxo
-CORTE_ACIMA_MM = 3.0    # cortar linha se o deslocamento for maior que isso
+COMPENSACAO_MM = 0.35   # compensação de repuxo ampliada para eliminar falinhas
+CORTE_ACIMA_MM = 4.5    # cortar linha se o deslocamento for maior que isso
 
 Cor = tuple      # (r, g, b) ints 0-255
 Ponto = tuple    # (x_mm, y_mm)

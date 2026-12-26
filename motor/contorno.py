@@ -103,6 +103,6 @@ def gerar(camadas, ppm, espacamento_mm, largura="medio", entre_cores=True, cor=N
         coluna = _coluna(q, fechado, w, espacamento_mm)
         if coluna:
             grupos.append(Grupo([coluna]))
-            # deixa 0,3 mm de cada lado por baixo do cetim, para não abrir fresta
-            cv2.polylines(faixa, [np.round(q * ppm).astype(np.int32)], fechado, 1, max(1, round((w - 0.6) * ppm)))
+            # deixa 0,15 mm de cada lado por baixo do cetim, vedando qualquer fresta
+            cv2.polylines(faixa, [np.round(q * ppm).astype(np.int32)], fechado, 1, max(1, round((w - 0.3) * ppm)))
     return grupos, faixa > 0

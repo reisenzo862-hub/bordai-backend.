@@ -76,15 +76,15 @@ def preparar_imagem(raw, largura_mm, altura_mm, max_cores=6, remover_fundo=True,
         M = cv2.getRotationMatrix2D((w / 2, h / 2), giro, 1.0)
         rgb = cv2.warpAffine(rgb, M, (w, h), flags=cv2.INTER_CUBIC, borderValue=(255, 255, 255))
         frente = cv2.warpAffine(frente.astype(np.uint8) * 255, M, (w, h), flags=cv2.INTER_LINEAR) > 127
-    # bastidor grande: menos pixels por mm para caber na memória do servidor
-    ppm = PPM if largura_mm * altura_mm <= 130 * 180 else 7.0
+    # bastidor grande: mais pixels por mm para máxima definição e detalhe
+    ppm = PPM if largura_mm * altura_mm <= 130 * 180 else 9.0
     ys, xs = np.nonzero(frente)
     y0, y1, x0, x1 = ys.min(), ys.max() + 1, xs.min(), xs.max() + 1
     esc = min((largura_mm - 1) * ppm / (x1 - x0), (altura_mm - 1) * ppm / (y1 - y0))
     tam = (max(1, round((x1 - x0) * esc)), max(1, round((y1 - y0) * esc)))
-    rgb = cv2.resize(rgb[y0:y1, x0:x1], tam, interpolation=cv2.INTER_LINEAR)
+    rgb = cv2.resize(rgb[y0:y1, x0:x1], tam, interpolation=cv2.INTER_LANCZOS4)
     # borda lisa: amplia em tons de cinza e corta no meio, sem os degraus do "vizinho mais próximo"
-    suave = cv2.resize(frente[y0:y1, x0:x1].astype(np.uint8) * 255, tam, interpolation=cv2.INTER_LINEAR)
+    suave = cv2.resize(frente[y0:y1, x0:x1].astype(np.uint8) * 255, tam, interpolation=cv2.INTER_LANCZOS4)
     frente = cv2.GaussianBlur(suave, (3, 3), 0) > 127
     rgb = np.pad(rgb, ((5, 5), (5, 5), (0, 0)), constant_values=255)
     frente = np.pad(frente, 5)

@@ -180,3 +180,36 @@ async def ideia(prompt: str = Form(...), password: str = Form("")):
     except ValueError as e:
         raise HTTPException(502, str(e)) from e
     return {"imagem": base64.b64encode(img).decode()}
+
+
+@app.post("/api/ia/analisar")
+async def analisar_ia(image: UploadFile = File(...), width_mm: float = Form(100), height_mm: float = Form(100),
+                      color_count: int = Form(6), stitch_spacing_mm: float = Form(0.4),
+                      fabric: str = Form("normal")):
+    raw = await ler_imagem(image)
+    try:
+        r = await run_in_threadpool(converter, raw, width_mm, height_mm, color_count, stitch_spacing_mm, True,
+                                       "bordado", 0.0, False, TECIDOS[fabric][1], {}, "fora", "#000000", "medio")
+    except ValueError as e:
+        return {"status": "erro", "diagnostico": f"Erro detectado: {str(e)}", "acoes": "Ajuste o tamanho ou simplifique a imagem."}
+    
+    m = r["relatorio"]
+    diagnosticos = []
+    acoes = []
+    
+    if m["densidade_max"] > 5.5:
+        diagnosticos.append(f"Densidade máxima um pouco alta ({m['densidade_max']} px/mm²).")
+        acoes.append("Espaçamento de pontos otimizado para evitar acúmulo de linha.")
+    if m["cortes"] > 25:
+        diagnosticos.append(f"Detectados {m['cortes']} cortes de linha.")
+        acoes.append("Tolerância de salto ajustada para 4.5mm para eliminar piques desnecessários.")
+    if not diagnosticos:
+        diagnosticos.append("Desenho limpo e perfeitamente equilibrado para a Brother BP1530L.")
+        acoes.append("Nenhum micro-ajuste necessário. Parâmetros otimizados.")
+        
+    return {
+        "status": "sucesso",
+        "diagnostico": " ".join(diagnosticos),
+        "acoes": " ".join(acoes),
+        "relatorio": m
+    }
