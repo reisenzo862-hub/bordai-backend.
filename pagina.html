@@ -1,67 +1,68 @@
 <!doctype html>
 <html lang="pt-BR"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>BordAI</title>
-<link rel="manifest" href="/manifest.json"><link rel="icon" href="/icone-192.png"><meta name="theme-color" content="#000000">
+<title>BordAI — Bordado Inteligente</title>
+<link rel="manifest" href="/manifest.json"><link rel="icon" href="/icone-192.png"><meta name="theme-color" content="#09090b">
 <style>
 *{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent}
-body{background:#09090b;color:#f4f4f5;font:16px/1.5 system-ui,-apple-system,sans-serif;max-width:480px;margin:auto;padding:32px 20px 60px}
-header h1{font-size:32px;font-weight:700;letter-spacing:-.03em;background:linear-gradient(135deg,#fff 30%,#a1a1aa);-webkit-background-clip:text;-webkit-text-fill-color:transparent}
-header p{color:#a1a1aa;margin-top:4px;margin-bottom:28px;font-size:15px}
-label.t{display:block;color:#a1a1aa;font-size:13px;font-weight:500;margin:22px 0 8px;letter-spacing:.02em;text-transform:uppercase}
-#zona{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:200px;background:#121216;border:2px dashed #27272a;border-radius:24px;cursor:pointer;overflow:hidden;transition:all .3s cubic-bezier(.4,0,.2,1)}
-#zona:hover{border-color:#52525b;background:#18181b}
+body{background:#09090b;color:#f4f4f5;font:16px/1.5 system-ui,-apple-system,sans-serif;max-width:480px;margin:auto;padding:32px 20px 80px;letter-spacing:-.01em}
+header{text-align:center;margin-bottom:32px}
+header h1{font-size:36px;font-weight:800;letter-spacing:-.04em;background:linear-gradient(135deg,#fff 20%,#a1a1aa 100%);-webkit-background-clip:text;-webkit-text-fill-color:transparent}
+header p{color:#a1a1aa;margin-top:6px;font-size:15px;font-weight:400}
+label.t{display:block;color:#a1a1aa;font-size:12px;font-weight:600;margin:24px 0 8px;letter-spacing:.05em;text-transform:uppercase}
+#zona{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:220px;background:linear-gradient(180deg,#121216 0%,#0e0e11 100%);border:2px dashed #27272a;border-radius:24px;cursor:pointer;overflow:hidden;transition:all .3s cubic-bezier(.4,0,.2,1);position:relative}
+#zona:hover{border-color:#3b82f6;background:#18181b;transform:translateY(-2px)}
 #zona:active{transform:scale(.98)}
-#zona img{width:100%;max-height:280px;object-fit:contain;background:#fff;border-radius:18px;margin:8px}
-#zona span{color:#a1a1aa;font-weight:500}
+#zona img{width:100%;max-height:280px;object-fit:contain;background:#fff;border-radius:18px;margin:12px;box-shadow:0 8px 24px rgba(0,0,0,.4)}
+#zona span{color:#a1a1aa;font-weight:500;font-size:15px}
 .arq{position:absolute;opacity:0;width:1px;height:1px}
-input[type=text],input[type=number],select{width:100%;background:#121216;color:#f4f4f5;border:1px solid #27272a;border-radius:16px;padding:16px;font:inherit;outline:none;transition:border-color .2s,box-shadow .2s}
-input:focus,select:focus{border-color:#3b82f6;box-shadow:0 0 0 3px rgba(59,130,246,.15)}
-.seg{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;background:#121216;border:1px solid #27272a;border-radius:18px;padding:6px}
-button{font:inherit;cursor:pointer;border:0;transition:all .2s cubic-bezier(.4,0,.2,1)}
+input[type=text],input[type=number],select{width:100%;background:#121216;color:#f4f4f5;border:1px solid #27272a;border-radius:16px;padding:16px;font:inherit;outline:none;transition:all .2s cubic-bezier(.4,0,.2,1)}
+input:focus,select:focus{border-color:#3b82f6;box-shadow:0 0 0 4px rgba(59,130,246,.15);background:#18181b}
+.seg{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;background:#121216;border:1px solid #27272a;border-radius:18px;padding:6px}
+button{font:inherit;cursor:pointer;border:0;transition:all .25s cubic-bezier(.4,0,.2,1)}
 button:active{transform:scale(.96)}
-.seg.abas button{padding:12px;font-weight:600}
-.seg button{background:none;color:#a1a1aa;padding:12px;border-radius:14px;font-weight:500}
-.seg button.on{background:#f4f4f5;color:#09090b;font-weight:700;box-shadow:0 4px 12px rgba(255,255,255,.15)}
+.seg.abas{grid-template-columns:repeat(var(--n,2),1fr);margin-bottom:24px}
+.seg button{background:none;color:#a1a1aa;padding:14px;border-radius:14px;font-weight:600;font-size:14px}
+.seg button.on{background:#f4f4f5;color:#09090b;font-weight:700;box-shadow:0 4px 16px rgba(255,255,255,.2)}
 input[type=range]{width:100%;accent-color:#3b82f6;height:6px;background:#27272a;border-radius:3px}
-details{margin-top:24px;background:#121216;border:1px solid #27272a;border-radius:18px;padding:16px 20px}
-summary{color:#a1a1aa;cursor:pointer;font-weight:600;list-style:none;display:flex;justify-content:space-between;align-items:center}
+details{margin-top:24px;background:#121216;border:1px solid #27272a;border-radius:20px;padding:18px 22px;transition:border-color .2s}
+details[open]{border-color:#3f3f46}
+summary{color:#a1a1aa;cursor:pointer;font-weight:600;list-style:none;display:flex;justify-content:space-between;align-items:center;font-size:15px}
 summary::-webkit-details-marker{display:none}
-summary:after{content:"+";font-size:20px;color:#71717a}
-details[open] summary:after{content:"\2212"}
-.chk{display:flex;gap:12px;align-items:center;margin-top:16px;cursor:pointer}
+summary:after{content:"+";font-size:22px;color:#71717a;transition:transform .2s}
+details[open] summary:after{content:"\2212";color:#3b82f6}
+.chk{display:flex;gap:14px;align-items:center;margin-top:18px;cursor:pointer;font-size:15px}
 .chk input{width:22px;height:22px;accent-color:#3b82f6;border-radius:6px}
-.btn{display:block;width:100%;background:linear-gradient(135deg,#f4f4f5 0%,#e4e4e7 100%);color:#09090b;text-align:center;text-decoration:none;font-weight:700;border-radius:18px;padding:18px;margin-top:32px;box-shadow:0 8px 24px rgba(255,255,255,.12);transition:all .25s cubic-bezier(.4,0,.2,1)}
-.btn:hover{transform:translateY(-2px);box-shadow:0 12px 32px rgba(255,255,255,.2)}
+.btn{display:block;width:100%;background:linear-gradient(135deg,#f4f4f5 0%,#d4d4d8 100%);color:#09090b;text-align:center;text-decoration:none;font-weight:700;font-size:17px;border-radius:20px;padding:20px;margin-top:36px;box-shadow:0 10px 30px rgba(255,255,255,.15);transition:all .3s cubic-bezier(.4,0,.2,1)}
+.btn:hover{transform:translateY(-2px);box-shadow:0 16px 40px rgba(255,255,255,.25)}
 .btn:active{transform:translateY(0) scale(.98)}
-.btn:disabled{opacity:.35;transform:none;box-shadow:none}
+.btn:disabled{opacity:.35;transform:none;box-shadow:none;cursor:not-allowed}
 [hidden]{display:none!important}
-#barra{height:4px;background:#27272a;border-radius:2px;overflow:hidden;margin-top:16px}
+#barra{height:4px;background:#27272a;border-radius:2px;overflow:hidden;margin-top:20px}
 #barra:after{content:"";display:block;width:40%;height:100%;background:linear-gradient(90deg,transparent,#3b82f6,transparent);animation:vai 1.2s ease-in-out infinite}
 @keyframes vai{from{transform:translateX(-100%)}to{transform:translateX(300%)}}
-#msg{color:#a1a1aa;margin-top:14px;text-align:center;font-size:14px}
-#res{margin-top:36px;animation:sobe .5s cubic-bezier(.16,1,.3,1)}
-@keyframes sobe{from{opacity:0;transform:translateY(24px)}}
-#previa{width:100%;border-radius:22px;display:block;box-shadow:0 12px 40px rgba(0,0,0,.6);cursor:zoom-in;transition:transform .3s}
+#msg{color:#a1a1aa;margin-top:16px;text-align:center;font-size:15px;font-weight:500}
+#res{margin-top:40px;animation:sobe .5s cubic-bezier(.16,1,.3,1)}
+@keyframes sobe{from{opacity:0;transform:translateY(30px)}to{opacity:1;transform:none}}
+#previa{width:100%;border-radius:24px;display:block;box-shadow:0 16px 48px rgba(0,0,0,.7);cursor:zoom-in;transition:transform .3s cubic-bezier(.4,0,.2,1);background:#121216}
 #previa:hover{transform:scale(1.02)}
-.nums{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:12px}
-.nums div{background:#121216;border:1px solid #27272a;border-radius:16px;padding:14px;text-align:center;font-weight:700;font-size:18px}
-.nums small{display:block;color:#a1a1aa;font-weight:500;font-size:12px;margin-top:2px}
-.abas{grid-template-columns:repeat(var(--n,2),1fr);margin-bottom:20px}
-input[type=color]{width:100%;height:52px;background:#121216;border:1px solid #27272a;border-radius:16px;padding:6px;cursor:pointer}
-.linha{display:flex;gap:10px;align-items:center;margin-top:10px;background:#121216;border:1px solid #27272a;border-radius:16px;padding:8px 12px}
-.linha i{width:38px;height:38px;border-radius:12px;border:1px solid #3f3f46;flex:none}
-.linha select{background:transparent;border:0;padding:6px}
+.nums{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:16px}
+.nums div{background:#121216;border:1px solid #27272a;border-radius:18px;padding:16px 10px;text-align:center;font-weight:700;font-size:18px}
+.nums small{display:block;color:#a1a1aa;font-weight:500;font-size:12px;margin-top:4px;letter-spacing:.02em;text-transform:uppercase}
+input[type=color]{width:100%;height:54px;background:#121216;border:1px solid #27272a;border-radius:16px;padding:6px;cursor:pointer}
+.linha{display:flex;gap:12px;align-items:center;margin-top:10px;background:#121216;border:1px solid #27272a;border-radius:18px;padding:10px 14px}
+.linha i{width:40px;height:40px;border-radius:12px;border:1px solid #3f3f46;flex:none;box-shadow:0 4px 12px rgba(0,0,0,.3)}
+.linha select{background:transparent;border:0;padding:6px;font-weight:500}
 ul{color:#a1a1aa;font-size:14px;margin-top:16px;padding-left:20px}
-li{margin-bottom:6px}
-#lupa{position:fixed;inset:0;background:rgba(0,0,0,.92);backdrop-filter:blur(12px);overflow:auto;z-index:99;touch-action:pan-x pan-y pinch-zoom;animation:surge .3s cubic-bezier(.16,1,.3,1)}
+li{margin-bottom:8px}
+#lupa{position:fixed;inset:0;background:rgba(0,0,0,.94);backdrop-filter:blur(16px);overflow:auto;z-index:99;touch-action:pan-x pan-y pinch-zoom;animation:surge .3s cubic-bezier(.16,1,.3,1)}
 #lupa img{width:250%;max-width:none;display:block;margin:auto}
-#lupa button{position:fixed;top:20px;right:20px;background:#f4f4f5;color:#09090b;border:0;border-radius:99px;padding:12px 20px;font-weight:700;box-shadow:0 4px 16px rgba(0,0,0,.4)}
-@keyframes surge{from{opacity:0;transform:scale(.96)}to{opacity:1;transform:none}}
+#lupa button{position:fixed;top:24px;right:24px;background:#f4f4f5;color:#09090b;border:0;border-radius:99px;padding:14px 24px;font-weight:700;box-shadow:0 8px 24px rgba(0,0,0,.5);cursor:pointer}
+@keyframes surge{from{opacity:0;transform:scale(.95)}to{opacity:1;transform:none}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style></head><body>
 <div id="lupa" hidden><button type="button">Fechar</button><img alt="Prévia ampliada"></div>
-<header><h1>BordAI</h1><p>Feito para a Brother BP1530L.</p></header>
+<header><h1>BordAI</h1><p>Inteligência artificial para a Brother BP1530L</p></header>
 <div class="seg abas" id="abas"><button type="button" class="on" data-m="imagem">Imagem</button><button type="button" data-m="nome">Nome</button><button type="button" data-m="ideia" hidden>Ideia (IA)</button></div>
 <form id="f">
 <div data-so="ideia" hidden>
@@ -76,7 +77,7 @@ li{margin-bottom:6px}
 <div data-so="imagem nome ideia">
 <label class="t" id="rot">Nome junto do desenho (opcional)</label>
 <input type="text" name="text" maxlength="30" placeholder="Ex.: Ana Clara">
-<div style="display:grid;grid-template-columns:2fr 1fr;gap:8px;margin-top:8px"><select name="font"><option value="reta">Letra reta</option><option value="elegante">Elegante</option><option value="infantil">Infantil</option><option value="forte">Forte</option><optgroup label="Cursivas"><option value="pacifico">Pacifico</option><option value="danca">Dançante</option><option value="vibes">Clássica</option><option value="allura">Convite</option><option value="sacramento">Delicada</option></optgroup></select><input type="color" name="text_color" value="#1a3a8a" aria-label="Cor do nome"></div>
+<div style="display:grid;grid-template-columns:2fr 1fr;gap:10px;margin-top:10px"><select name="font"><option value="reta">Letra reta</option><option value="elegante">Elegante</option><option value="infantil">Infantil</option><option value="forte">Forte</option><optgroup label="Cursivas"><option value="pacifico">Pacifico</option><option value="danca">Dançante</option><option value="vibes">Clássica</option><option value="allura">Convite</option><option value="sacramento">Delicada</option></optgroup></select><input type="color" name="text_color" value="#1a3a8a" aria-label="Cor do nome"></div>
 </div>
 <div data-so="nome" hidden><label class="t">Altura do nome (mm)</label><input type="number" name="letter_mm" value="30" min="10" max="120"></div>
 <label class="t">Nome do bordado</label>
@@ -89,22 +90,22 @@ li{margin-bottom:6px}
 <input type="range" name="color_count" min="1" max="12" value="6" oninput="nc.textContent=this.value">
 </div>
 <label class="t">Contorno</label>
-<div style="display:grid;grid-template-columns:2fr 1fr;gap:8px"><select name="outline" id="contorno"><option value="fora" selected>Só por fora</option><option value="tudo">Também entre as cores</option><option value="nao">Sem contorno</option></select><input type="color" name="outline_color" value="#000000" aria-label="Cor do contorno"></div>
-<div style="margin-top:8px"><select name="outline_width" aria-label="Espessura do contorno"><option value="fino">Contorno fino</option><option value="medio" selected>Contorno médio</option><option value="grosso">Contorno grosso</option></select></div>
-<details><summary>Ajustes</summary>
+<div style="display:grid;grid-template-columns:2fr 1fr;gap:10px"><select name="outline" id="contorno"><option value="fora" selected>Só por fora</option><option value="tudo">Também entre as cores</option><option value="nao">Sem contorno</option></select><input type="color" name="outline_color" value="#000000" aria-label="Cor do contorno"></div>
+<div style="margin-top:10px"><select name="outline_width" aria-label="Espessura do contorno"><option value="fino">Contorno fino</option><option value="medio" selected>Contorno médio</option><option value="grosso">Contorno grosso</option></select></div>
+<details><summary>Ajustes e Micro-ajustes IA</summary>
 <label class="t">Largura máxima (mm)</label><input type="number" name="width_mm" value="100" min="10" max="160">
 <label class="t">Altura máxima (mm)</label><input type="number" name="height_mm" value="100" min="10" max="260">
 <label class="t">Girar (graus)</label><input type="number" name="rotate_deg" value="0" min="-15" max="15" step="0.1">
 <label class="chk"><input type="checkbox" name="hollow" value="true">Não bordar o branco (bom para nomes)</label>
-<button type="button" class="btn" id="btn-ia" style="background:#222;color:#fff;margin-top:14px">🤖 Análise e Micro-ajustes por IA</button>
-<div id="ia-diag" style="margin-top:10px;font-size:13px;color:#aaa;background:#111;padding:12px;border-radius:12px;display:none"></div>
+<button type="button" class="btn" id="btn-ia" style="background:#18181b;color:#3b82f6;border:1px solid #3b82f6;margin-top:18px">🤖 Análise e Micro-ajustes por IA</button>
+<div id="ia-diag" style="margin-top:12px;font-size:13px;color:#a1a1aa;background:#18181b;padding:14px;border-radius:14px;display:none;border:1px solid #27272a"></div>
 </details>
 <button class="btn" id="ir">Gerar bordado</button>
 </form>
 <div id="barra" hidden></div><p id="msg" role="status"></p>
 <section id="res" hidden>
 <img id="previa" alt="Prévia do bordado">
-<p style="text-align:center;color:#888;font-size:13px;margin-top:6px">Toque na imagem para ampliar</p>
+<p style="text-align:center;color:#a1a1aa;font-size:13px;margin-top:8px">Toque na imagem para ampliar</p>
 <div class="nums" id="nums"></div>
 <label class="t">Ordem das linhas na máquina</label><div id="ordem"></div>
 <label class="t">Trocar ou tirar uma cor</label><div id="cores"></div>
@@ -116,7 +117,7 @@ li{margin-bottom:6px}
 <li>Entretela atrás e tecido bem esticado no bastidor.</li>
 <li>Linha de bordar 40 (rayon ou poliéster).</li>
 <li>Desenho novo: teste num retalho e fique olhando. Fez barulho estranho ou juntou linha embaixo, pare na hora.</li></ul></details>
-<a class="btn" id="baixar">Baixar .pes</a>
+<a class="btn" id="baixar" style="background:linear-gradient(135deg,#3b82f6 0%,#2563eb 100%);color:#fff">Baixar .pes</a>
 </section>
 <script>
 const $=i=>document.getElementById(i);
@@ -129,7 +130,6 @@ function mostrar(){document.querySelectorAll("[data-so]").forEach(e=>e.hidden=!e
 function limpar(){trocas={};$("res").hidden=true;$("msg").textContent=""}
 $("abas").querySelectorAll("button").forEach(b=>b.onclick=()=>{$("abas").querySelector(".on").classList.remove("on");b.classList.add("on");modo=b.dataset.m;$("contorno").value=modo=="nome"?"nao":"fora";limpar();mostrar()});
 const hoop=document.querySelectorAll("button[data-w]");
-// já com o resultado na tela, mudar uma opção refaz o bordado sozinho
 let espera;f.addEventListener("change",e=>{if(!["outline","outline_color","outline_width","fabric","text_color","font","color_count"].includes(e.target.name)||$("res").hidden)return;
   clearTimeout(espera);espera=setTimeout(()=>{if($("ir").disabled)return;f.requestSubmit()},350)});
 hoop.forEach(b=>b.onclick=()=>{b.parentNode.querySelector(".on")?.classList.remove("on");b.classList.add("on");f.width_mm.value=b.dataset.w;f.height_mm.value=b.dataset.h});
