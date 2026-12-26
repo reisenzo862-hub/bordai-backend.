@@ -1,117 +1,124 @@
 <!doctype html>
 <html lang="pt-BR"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>BordAI — Sistema Profissional de Matrizes PES</title>
-<link rel="manifest" href="/manifest.json"><link rel="icon" href="/icone-192.png"><meta name="theme-color" content="#09090b">
+<title>BordAI Studio — Sistema Profissional PES</title>
+<link rel="manifest" href="/manifest.json"><link rel="icon" href="/icone-192.png"><meta name="theme-color" content="#030712">
 <style>
+@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap');
 *{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent}
-body{background:#09090b;color:#f4f4f5;font:15px/1.5 system-ui,-apple-system,sans-serif;max-width:480px;margin:auto;padding:28px 18px 72px;letter-spacing:-.01em}
-header{text-align:center;margin-bottom:28px;border-bottom:1px solid #18181b;padding-bottom:20px}
-header h1{font-size:28px;font-weight:700;letter-spacing:-.03em;color:#fff}
-header p{color:#a1a1aa;margin-top:4px;font-size:14px}
-label.t{display:block;color:#a1a1aa;font-size:11px;font-weight:600;margin:20px 0 6px;letter-spacing:.06em;text-transform:uppercase}
-#zona{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:200px;background:#121216;border:1px solid #27272a;border-radius:16px;cursor:pointer;overflow:hidden;transition:all .2s ease;position:relative}
-#zona:hover{border-color:#3f3f46;background:#18181b}
-#zona img{width:100%;max-height:260px;object-fit:contain;background:#fff;border-radius:12px;margin:10px}
-#zona span{color:#a1a1aa;font-weight:500;font-size:14px}
+body{background:#030712;color:#f3f4f6;font:15px/1.5 'Plus Jakarta Sans',sans-serif;max-width:480px;margin:auto;padding:24px 16px 80px;letter-spacing:-.01em}
+header{background:linear-gradient(180deg,rgba(15,23,42,0.8) 0%,rgba(3,7,18,0.8) 100%);backdrop-filter:blur(20px);border:1px solid rgba(255,255,255,0.08);border-radius:24px;padding:24px;text-align:center;margin-bottom:24px;box-shadow:0 20px 40px rgba(0,0,0,0.5)}
+.badge{display:inline-flex;align-items:center;gap:6px;background:rgba(59,130,246,0.15);color:#60a5fa;font-size:11px;font-weight:700;padding:6px 12px;border-radius:99px;margin-bottom:12px;text-transform:uppercase;letter-spacing:.08em;border:1px solid rgba(59,130,246,0.3)}
+.badge::before{content:"";width:6px;height:6px;background:#3b82f6;border-radius:50%;box-shadow:0 0 8px #3b82f6}
+header h1{font-size:26px;font-weight:800;letter-spacing:-.03em;color:#fff;background:linear-gradient(135deg,#fff 30%,#94a3b8 100%);-webkit-background-clip:text;-webkit-text-fill-color:transparent}
+header p{color:#94a3b8;margin-top:6px;font-size:13px;font-weight:500}
+label.t{display:block;color:#94a3b8;font-size:11px;font-weight:700;margin:22px 0 8px;letter-spacing:.06em;text-transform:uppercase}
+#zona{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:210px;background:linear-gradient(135deg,#0b0f19 0%,#070a12 100%);border:2px dashed rgba(255,255,255,0.12);border-radius:20px;cursor:pointer;overflow:hidden;transition:all .3s cubic-bezier(.4,0,.2,1);position:relative}
+#zona:hover{border-color:#3b82f6;background:linear-gradient(135deg,#0f172a 0%,#0b0f19 100%);box-shadow:0 0 30px rgba(59,130,246,0.15)}
+#zona img{width:100%;max-height:260px;object-fit:contain;background:#fff;border-radius:14px;margin:12px;box-shadow:0 10px 30px rgba(0,0,0,0.5)}
+#zona span{color:#94a3b8;font-weight:600;font-size:14px}
 .arq{position:absolute;opacity:0;width:1px;height:1px}
-input[type=text],input[type=number],select{width:100%;background:#121216;color:#f4f4f5;border:1px solid #27272a;border-radius:12px;padding:14px;font:inherit;outline:none;transition:border-color .2s}
-input:focus,select:focus{border-color:#3b82f6}
-.seg{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;background:#121216;border:1px solid #27272a;border-radius:14px;padding:4px}
+input[type=text],input[type=number],select{width:100%;background:#0b0f19;color:#f3f4f6;border:1px solid rgba(255,255,255,0.1);border-radius:14px;padding:15px;font:inherit;outline:none;transition:all .2s ease;font-weight:500}
+input:focus,select:focus{border-color:#3b82f6;box-shadow:0 0 0 4px rgba(59,130,246,0.2);background:#0f172a}
+.seg{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;background:#0b0f19;border:1px solid rgba(255,255,255,0.1);border-radius:16px;padding:5px}
 button{font:inherit;cursor:pointer;border:0;transition:all .2s ease}
 button:active{transform:scale(.98)}
-.seg.abas{grid-template-columns:repeat(var(--n,2),1fr);margin-bottom:20px}
-.seg button{background:none;color:#a1a1aa;padding:12px;border-radius:10px;font-weight:600;font-size:13px}
-.seg button.on{background:#f4f4f5;color:#09090b;font-weight:700}
-input[type=range]{width:100%;accent-color:#3b82f6;height:6px;background:#27272a;border-radius:3px}
-details{margin-top:20px;background:#121216;border:1px solid #27272a;border-radius:16px;padding:16px 18px}
-summary{color:#a1a1aa;cursor:pointer;font-weight:600;list-style:none;display:flex;justify-content:space-between;align-items:center;font-size:14px}
+.seg.abas{grid-template-columns:repeat(var(--n,2),1fr);margin-bottom:24px;background:#070a12;border:1px solid rgba(255,255,255,0.08);padding:6px;border-radius:18px}
+.seg button{background:none;color:#94a3b8;padding:12px;border-radius:12px;font-weight:700;font-size:13px}
+.seg button.on{background:linear-gradient(135deg,#3b82f6 0%,#2563eb 100%);color:#fff;box-shadow:0 4px 20px rgba(59,130,246,0.4)}
+input[type=range]{width:100%;accent-color:#3b82f6;height:6px;background:rgba(255,255,255,0.1);border-radius:3px}
+details{margin-top:24px;background:linear-gradient(180deg,#0b0f19 0%,#070a12 100%);border:1px solid rgba(255,255,255,0.08);border-radius:20px;padding:18px 20px;box-shadow:0 10px 30px rgba(0,0,0,0.3)}
+summary{color:#94a3b8;cursor:pointer;font-weight:700;list-style:none;display:flex;justify-content:space-between;align-items:center;font-size:14px}
 summary::-webkit-details-marker{display:none}
-summary:after{content:"+";font-size:18px;color:#71717a}
+summary:after{content:"+";font-size:20px;color:#3b82f6;font-weight:800}
 details[open] summary:after{content:"\2212"}
-.chk{display:flex;gap:12px;align-items:center;margin-top:16px;cursor:pointer;font-size:14px}
-.chk input{width:20px;height:20px;accent-color:#3b82f6;border-radius:4px}
-.btn{display:block;width:100%;background:#f4f4f5;color:#09090b;text-align:center;text-decoration:none;font-weight:700;font-size:16px;border-radius:14px;padding:16px;margin-top:28px;transition:background .2s}
-.btn:hover{background:#e4e4e7}
-.btn:disabled{opacity:.35;cursor:not-allowed}
+.chk{display:flex;gap:14px;align-items:center;margin-top:18px;cursor:pointer;font-size:14px;font-weight:500}
+.chk input{width:22px;height:22px;accent-color:#3b82f6;border-radius:6px}
+.btn{display:block;width:100%;background:linear-gradient(135deg,#3b82f6 0%,#1d4ed8 100%);color:#fff;text-align:center;text-decoration:none;font-weight:800;font-size:16px;border-radius:16px;padding:18px;margin-top:32px;box-shadow:0 10px 30px rgba(59,130,246,0.4);transition:all .3s ease}
+.btn:hover{transform:translateY(-2px);box-shadow:0 16px 40px rgba(59,130,246,0.6)}
+.btn:disabled{opacity:.4;transform:none;box-shadow:none;cursor:not-allowed}
 [hidden]{display:none!important}
-#barra{height:3px;background:#27272a;border-radius:2px;overflow:hidden;margin-top:16px}
-#barra:after{content:"";display:block;width:40%;height:100%;background:#3b82f6;animation:vai 1.2s ease-in-out infinite}
+#barra{height:4px;background:rgba(255,255,255,0.1);border-radius:2px;overflow:hidden;margin-top:20px}
+#barra:after{content:"";display:block;width:40%;height:100%;background:linear-gradient(90deg,transparent,#3b82f6,transparent);animation:vai 1.2s ease-in-out infinite}
 @keyframes vai{from{transform:translateX(-100%)}to{transform:translateX(300%)}}
-#msg{color:#a1a1aa;margin-top:14px;text-align:center;font-size:14px;font-weight:500}
-#res{margin-top:32px;animation:sobe .4s ease}
-@keyframes sobe{from{opacity:0;transform:translateY(20px)}to{opacity:1;transform:none}}
-#previa{width:100%;border-radius:16px;display:block;background:#121216;border:1px solid #27272a;cursor:zoom-in}
-.nums{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:12px}
-.nums div{background:#121216;border:1px solid #27272a;border-radius:14px;padding:12px 8px;text-align:center;font-weight:700;font-size:16px}
-.nums small{display:block;color:#a1a1aa;font-weight:500;font-size:11px;margin-top:2px;text-transform:uppercase}
-input[type=color]{width:100%;height:48px;background:#121216;border:1px solid #27272a;border-radius:12px;padding:4px;cursor:pointer}
-.linha{display:flex;gap:10px;align-items:center;margin-top:8px;background:#121216;border:1px solid #27272a;border-radius:14px;padding:8px 12px}
-.linha i{width:36px;height:36px;border-radius:10px;border:1px solid #3f3f46;flex:none}
-.linha select{background:transparent;border:0;padding:4px;font-weight:500}
-ul{color:#a1a1aa;font-size:13px;margin-top:12px;padding-left:18px}
-li{margin-bottom:6px}
-#lupa{position:fixed;inset:0;background:rgba(0,0,0,.95);backdrop-filter:blur(8px);overflow:auto;z-index:99;display:flex;align-items:center;justify-content:center}
-#lupa img{width:90%;max-width:600px;display:block;border-radius:16px}
-#lupa button{position:fixed;top:20px;right:20px;background:#f4f4f5;color:#09090b;border:0;border-radius:99px;padding:10px 18px;font-weight:700;cursor:pointer}
+#msg{color:#94a3b8;margin-top:16px;text-align:center;font-size:14px;font-weight:600}
+#res{margin-top:36px;animation:sobe .5s cubic-bezier(.16,1,.3,1)}
+@keyframes sobe{from{opacity:0;transform:translateY(25px)}to{opacity:1;transform:none}}
+#previa{width:100%;border-radius:20px;display:block;background:#0b0f19;border:1px solid rgba(255,255,255,0.1);box-shadow:0 20px 50px rgba(0,0,0,0.6);cursor:zoom-in}
+.nums{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:14px}
+.nums div{background:#0b0f19;border:1px solid rgba(255,255,255,0.08);border-radius:16px;padding:16px 10px;text-align:center;font-weight:800;font-size:18px;color:#fff}
+.nums small{display:block;color:#94a3b8;font-weight:600;font-size:11px;margin-top:4px;text-transform:uppercase;letter-spacing:.05em}
+input[type=color]{width:100%;height:52px;background:#0b0f19;border:1px solid rgba(255,255,255,0.1);border-radius:14px;padding:6px;cursor:pointer}
+.linha{display:flex;gap:12px;align-items:center;margin-top:10px;background:#0b0f19;border:1px solid rgba(255,255,255,0.08);border-radius:16px;padding:10px 14px}
+.linha i{width:38px;height:38px;border-radius:12px;border:1px solid rgba(255,255,255,0.15);flex:none;box-shadow:0 4px 12px rgba(0,0,0,0.4)}
+.linha select{background:transparent;border:0;padding:6px;font-weight:600}
+ul{color:#94a3b8;font-size:13px;margin-top:14px;padding-left:18px}
+li{margin-bottom:8px;font-weight:500}
+#lupa{position:fixed;inset:0;background:rgba(3,7,18,0.95);backdrop-filter:blur(20px);overflow:auto;z-index:99;display:flex;align-items:center;justify-content:center}
+#lupa img{width:90%;max-width:650px;display:block;border-radius:20px;box-shadow:0 25px 60px rgba(0,0,0,0.8)}
+#lupa button{position:fixed;top:24px;right:24px;background:#fff;color:#030712;border:0;border-radius:99px;padding:12px 22px;font-weight:800;cursor:pointer;box-shadow:0 10px 30px rgba(0,0,0,0.5)}
 </style></head><body>
 <div id="lupa" hidden><button type="button">Fechar</button><img alt="Prévia ampliada"></div>
-<header><h1>BordAI</h1><p>Conversor de Matrizes PES para Brother BP1530L</p></header>
-<div class="seg abas" id="abas"><button type="button" class="on" data-m="imagem">Imagem</button><button type="button" data-m="nome">Nome</button><button type="button" data-m="ideia" hidden>Criador IA</button></div>
+<header>
+<div class="badge">Brother BP1530L Ready</div>
+<h1>BordAI Studio</h1>
+<p>Sistema Avançado de Conversão de Matrizes PES</p>
+</header>
+<div class="seg abas" id="abas"><button type="button" class="on" data-m="imagem">Arquivo Gráfico</button><button type="button" data-m="nome">Editor de Nomes</button><button type="button" data-m="ideia" hidden>Gerador IA</button></div>
 <form id="f">
 <div data-so="ideia" hidden>
-<label class="t">Descrição do projeto</label><input type="text" id="pedido" maxlength="300" placeholder="Ex.: brasão esportivo minimalista">
-<label class="t">Chave de acesso</label><input type="text" id="senha" autocomplete="off">
-<button type="button" class="btn" id="criar">Gerar rascunho</button>
+<label class="t">Prompt de criação</label><input type="text" id="pedido" maxlength="300" placeholder="Ex.: brasão corporativo dourado">
+<label class="t">Chave de autenticação</label><input type="text" id="senha" autocomplete="off">
+<button type="button" class="btn" id="criar" style="background:linear-gradient(135deg,#10b981 0%,#059669 100%);box-shadow:0 10px 30px rgba(16,185,129,0.4)">Processar Rascunho IA</button>
 </div>
 <div data-so="imagem ideia">
-<label id="zona" for="img"><img id="mini" alt="" hidden><span id="dica">Selecionar arquivo de imagem</span></label>
+<label id="zona" for="img"><img id="mini" alt="" hidden><span id="dica">Arraste ou toque para carregar imagem</span></label>
 <input class="arq" id="img" type="file" name="image" accept="image/png,image/jpeg">
 </div>
 <div data-so="imagem nome ideia">
-<label class="t" id="rot">Texto complementar (opcional)</label>
-<input type="text" name="text" maxlength="30" placeholder="Ex.: Clube Atlético">
+<label class="t" id="rot">Texto secundário (opcional)</label>
+<input type="text" name="text" maxlength="30" placeholder="Ex.: Edição Especial">
 <div style="display:grid;grid-template-columns:2fr 1fr;gap:8px;margin-top:8px"><select name="font"><option value="reta">Padrão Reta</option><option value="elegante">Elegante</option><option value="infantil">Infantil</option><option value="forte">Forte</option><optgroup label="Cursivas"><option value="pacifico">Pacifico</option><option value="danca">Dançante</option><option value="vibes">Clássica</option><option value="allura">Convite</option><option value="sacramento">Delicada</option></optgroup></select><input type="color" name="text_color" value="#1a3a8a" aria-label="Cor do texto"></div>
 </div>
-<div data-so="nome" hidden><label class="t">Altura do caractere (mm)</label><input type="number" name="letter_mm" value="30" min="10" max="120"></div>
-<label class="t">Identificação do arquivo</label>
-<input type="text" name="name" maxlength="40" placeholder="Ex.: emblema_oficial">
-<label class="t">Área do bastidor</label>
-<div class="seg"><button type="button" class="on" data-w="100" data-h="100">10×10 cm</button><button type="button" data-w="130" data-h="180">13×18 cm</button><button type="button" data-w="160" data-h="260">16×26 cm</button></div>
-<label class="t">Substrato (tecido)</label><select name="fabric"><option value="normal">Algodão / Sarja</option><option value="toalha">Toalha / Terry</option><option value="camiseta">Malha / Jersey</option><option value="bone">Boné estruturado</option></select>
+<div data-so="nome" hidden><label class="t">Altura dos caracteres (mm)</label><input type="number" name="letter_mm" value="30" min="10" max="120"></div>
+<label class="t">Identificador do projeto</label>
+<input type="text" name="name" maxlength="40" placeholder="Ex.: matriz_polo_01">
+<label class="t">Dimensões do bastidor</label>
+<div class="seg"><button type="button" class="on" data-w="100" data-h="100">10 × 10 cm</button><button type="button" data-w="130" data-h="180">13 × 18 cm</button><button type="button" data-w="160" data-h="260">16 × 26 cm</button></div>
+<label class="t">Substrato têxtil</label><select name="fabric"><option value="normal">Sarja / Algodão Pesado</option><option value="toalha">Tecido Felpudo (Toalha)</option><option value="camiseta">Malha Elástica</option><option value="bone">Painel de Boné</option></select>
 <div data-so="imagem ideia">
-<label class="t">Paleta máxima: <b id="nc">6</b> cores</label>
+<label class="t">Redução cromática: <b id="nc">6</b> cores</label>
 <input type="range" name="color_count" min="1" max="12" value="6" oninput="nc.textContent=this.value">
 </div>
-<label class="t">Contorno de acabamento</label>
-<div style="display:grid;grid-template-columns:2fr 1fr;gap:8px"><select name="outline" id="contorno"><option value="fora" selected>Externo</option><option value="tudo">Completo (interno e externo)</option><option value="nao">Nenhum</option></select><input type="color" name="outline_color" value="#000000" aria-label="Cor do contorno"></div>
-<div style="margin-top:8px"><select name="outline_width" aria-label="Espessura"><option value="fino">Fino</option><option value="medio" selected>Médio</option><option value="grosso">Espesso</option></select></div>
-<details><summary>Parâmetros avançados e diagnósticos</summary>
-<label class="t">Largura limite (mm)</label><input type="number" name="width_mm" value="100" min="10" max="160">
-<label class="t">Altura limite (mm)</label><input type="number" name="height_mm" value="100" min="10" max="260">
-<label class="t">Correção de ângulo (graus)</label><input type="number" name="rotate_deg" value="0" min="-15" max="15" step="0.1">
-<label class="chk"><input type="checkbox" name="hollow" value="true">Omitir fundo branco</label>
-<button type="button" class="btn" id="btn-ia" style="background:#18181b;color:#f4f4f5;border:1px solid #3f3f46;margin-top:14px">Executar Diagnóstico Técnico</button>
-<div id="ia-diag" style="margin-top:10px;font-size:13px;color:#a1a1aa;background:#18181b;padding:12px;border-radius:12px;display:none;border:1px solid #27272a"></div>
+<label class="t">Configuração de contorno</label>
+<div style="display:grid;grid-template-columns:2fr 1fr;gap:8px"><select name="outline" id="contorno"><option value="fora" selected>Contorno Externo</option><option value="tudo">Contorno Integral (Interno/Externo)</option><option value="nao">Sem Contorno</option></select><input type="color" name="outline_color" value="#000000" aria-label="Cor do contorno"></div>
+<div style="margin-top:8px"><select name="outline_width" aria-label="Espessura"><option value="fino">Traço Fino</option><option value="medio" selected>Traço Médio</option><option value="grosso">Traço Espesso</option></select></div>
+<details><summary>Parâmetros avançados de engenharia</summary>
+<label class="t">Largura máxima (mm)</label><input type="number" name="width_mm" value="100" min="10" max="160">
+<label class="t">Altura máxima (mm)</label><input type="number" name="height_mm" value="100" min="10" max="260">
+<label class="t">Rotação de matriz (graus)</label><input type="number" name="rotate_deg" value="0" min="-15" max="15" step="0.1">
+<label class="chk"><input type="checkbox" name="hollow" value="true">Ignorar áreas de fundo branco</label>
+<button type="button" class="btn" id="btn-ia" style="background:#0b0f19;color:#3b82f6;border:1px solid rgba(59,130,246,0.3);margin-top:16px;box-shadow:none">Executar Diagnóstico Analítico</button>
+<div id="ia-diag" style="margin-top:12px;font-size:13px;color:#94a3b8;background:#030712;padding:14px;border-radius:14px;display:none;border:1px solid rgba(255,255,255,0.08)"></div>
 </details>
-<button class="btn" id="ir">Gerar Matriz PES</button>
+<button class="btn" id="ir">Compilar Matriz PES</button>
 </form>
 <div id="barra" hidden></div><p id="msg" role="status"></p>
 <section id="res" hidden>
-<img id="previa" alt="Prévia da matriz">
-<p style="text-align:center;color:#a1a1aa;font-size:12px;margin-top:6px">Clique na imagem para ampliar</p>
+<img id="previa" alt="Prévia vetorial da matriz">
+<p style="text-align:center;color:#94a3b8;font-size:12px;margin-top:8px">Toque na imagem para inspeção em alta resolução</p>
 <div class="nums" id="nums"></div>
-<label class="t">Sequência operacional de linhas</label><div id="ordem"></div>
-<label class="t">Mapeamento e substituição de cores</label><div id="cores"></div>
+<label class="t">Ordem operacional de execução</label><div id="ordem"></div>
+<label class="t">Paleta de cores e equivalência</label><div id="cores"></div>
 <ul id="avisos"></ul>
-<details><summary>Instruções técnicas para operação</summary><ul>
-<li>Executar nova passagem do fio superior com o calcador na posição elevada.</li>
-<li>Utilizar bobina recomendada para o modelo e tensionamento adequado.</li>
-<li>Garantir agulha nova e compatível com a gramatura do material.</li>
-<li>Esticar uniformemente o tecido com entretela de suporte apropriada.</li>
-<li>Utilizar linha de filamento contínuo para bordado (Poliamida/Poliéster).</li>
-<li>Realizar teste prévio em retalho de amostra antes da produção final.</li></ul></details>
-<a class="btn" id="baixar" style="background:#f4f4f5;color:#09090b">Exportar Arquivo PES</a>
+<details><summary>Diretrizes de operação em máquina</summary><ul>
+<li>Executar purga e nova passagem do fio superior com calcador elevado.</li>
+<li>Certificar-se do encaixe correto da bobina específica do fabricante.</li>
+<li>Utilizar agulha nova e calibrada conforme a densidade do tecido.</li>
+<li>Garantir estiramento uniforme do substrato com entretela de reforço.</li>
+<li>Empregar exclusivamente linha de filamento para bordado computadorizado.</li>
+<li>Realizar execução de teste em retalho de validação prévia.</li></ul></details>
+<a class="btn" id="baixar" style="background:linear-gradient(135deg,#10b981 0%,#059669 100%);box-shadow:0 10px 30px rgba(16,185,129,0.4)">Baixar Matriz PES</a>
 </section>
 <script>
 const $=i=>document.getElementById(i);
@@ -120,7 +127,7 @@ $("lupa").querySelector("button").onclick=()=>$("lupa").hidden=true;
 let modo="imagem",linhas=[],nomes=[],trocas={},feitaPela=null;
 fetch("/api/config").then(r=>r.json()).then(c=>{linhas=c.linhas;nomes=c.nomes;if(c.ia){document.querySelector('[data-m=ideia]').hidden=false;$("abas").style.setProperty("--n",3)}}).catch(()=>{});
 function mostrar(){document.querySelectorAll("[data-so]").forEach(e=>e.hidden=!e.dataset.so.split(" ").includes(modo));
-  $("rot").textContent=modo=="nome"?"Texto para matriz":"Texto complementar (opcional)"}
+  $("rot").textContent=modo=="nome"?"Texto para matriz":"Texto secundário (opcional)"}
 function limpar(){trocas={};$("res").hidden=true;$("msg").textContent=""}
 $("abas").querySelectorAll("button").forEach(b=>b.onclick=()=>{$("abas").querySelector(".on").classList.remove("on");b.classList.add("on");modo=b.dataset.m;$("contorno").value=modo=="nome"?"nao":"fora";limpar();mostrar()});
 const hoop=document.querySelectorAll("button[data-w]");
@@ -135,7 +142,7 @@ async function enviar(rota,dados){const r=await fetch(rota,{method:"POST",body:d
 async function ocupado(texto,fn){$("ir").disabled=$("criar").disabled=true;$("barra").hidden=false;$("msg").textContent=texto;
   try{await fn();$("msg").textContent=""}catch(x){$("msg").textContent=x.message}
   $("ir").disabled=$("criar").disabled=false;$("barra").hidden=true}
-$("criar").onclick=()=>ocupado("Gerando rascunho com inteligência artificial…",async()=>{const d=new FormData();d.append("prompt",$("pedido").value);d.append("password",$("senha").value);
+$("criar").onclick=()=>ocupado("Processando geração neural...",async()=>{const d=new FormData();d.append("prompt",$("pedido").value);d.append("password",$("senha").value);
   const j=await enviar("/api/ideia",d),b=await (await fetch("data:image/png;base64,"+j.imagem)).blob();
   feitaPela=new File([b],"ideia.png",{type:b.type});miniatura(feitaPela);limpar()});
 function cores(camadas){$("cores").innerHTML="";camadas.forEach((c,i)=>{
@@ -154,7 +161,7 @@ f.onsubmit=e=>{e.preventDefault();
     const j=await enviar(modo=="nome"?"/api/nome":"/api/preview",dados),m=j.relatorio;
     $("previa").src="data:image/png;base64,"+j.previa;
     $("baixar").href="data:application/octet-stream;base64,"+j.pes;
-    $("baixar").download=j.nome+".pes";$("baixar").textContent="Exportar Arquivo "+j.nome+".pes";
+    $("baixar").download=j.nome+".pes";$("baixar").textContent="Baixar Matriz "+j.nome+".pes";
     $("nums").innerHTML=[[m.largura_mm+" × "+m.altura_mm,"dimensões (mm)"],[m.pontos,"pontos totais"],["~"+Math.round(m.tempo_min),"duração est."]].map(([v,n])=>"<div>"+v+"<small>"+n+"</small></div>").join("");
     cores(j.camadas);
     $("ordem").innerHTML="";j.ordem.forEach((l,i)=>{const d=document.createElement("div");d.className="linha";const q=document.createElement("i");q.style.background=l.cor;const t=document.createElement("span");t.textContent=(i+1)+". "+l.nome;d.append(q,t);$("ordem").append(d)});
@@ -165,11 +172,11 @@ $("btn-ia").onclick=async()=>{
   const arq=feitaPela||$("img").files[0];
   if(!arq){$("msg").textContent="Selecione uma imagem para análise.";return}
   const dados=new FormData(f);dados.set("image",arq);
-  ocupado("Executando diagnóstico técnico...",async()=>{
+  ocupado("Executando diagnóstico analítico...",async()=>{
     const res=await enviar("/api/ia/analisar",dados);
     const box=$("ia-diag");
     box.style.display="block";
-    box.innerHTML="<b>Relatório Técnico:</b> "+res.diagnostico+"<br><br><b>Ações Implementadas:</b> "+res.acoes;
+    box.innerHTML="<b>Relatório Analítico:</b> "+res.diagnostico+"<br><br><b>Ações Aplicadas:</b> "+res.acoes;
   });
 };
 </script></body></html>
