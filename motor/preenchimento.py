@@ -38,6 +38,18 @@ def preencher(mascara, px_por_mm, angulo, espacamento_mm=ESPACAMENTO_MM, ponto_m
         abertas = novas
     comp, p = compensacao_mm * ppm, ponto_mm * ppm
     caminhos = []
+    # Underlay (Edge Walk): sustentação interna para ancorar o tecido como um mestre de bordado
+    underlay_caminhos = []
+    kernel = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (3, 3))
+    m_erodida = cv2.erode(mascara.astype(np.uint8), kernel, iterations=1) > 0
+    if m_erodida.any():
+        cnts, _ = cv2.findContours(m_erodida.astype(np.uint8), cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
+        for cnt in cnts:
+            if len(cnt) > 2:
+                pts = [(float(pt[0][0]) / ppm, float(pt[0][1]) / ppm) for pt in cnt]
+                pts.append(pts[0])
+                underlay_caminhos.append(pts)
+
     for s in secoes:
         pts = []
         for n, (y, a, b) in enumerate(s):
@@ -52,4 +64,4 @@ def preencher(mascara, px_por_mm, angulo, espacamento_mm=ESPACAMENTO_MM, ponto_m
             pts += [(x, y) for x in xs]
         q = np.array(pts) @ inv[:, :2].T + inv[:, 2]
         caminhos.append([(float(x) / ppm, float(y) / ppm) for x, y in q])
-    return caminhos
+    return underlay_caminhos + caminhos
