@@ -135,7 +135,7 @@ def _converter(raw: bytes, largura_mm=100.0, altura_mm=100.0, max_cores=6,
     }
 
 
-DENSIDADE_IDEAL = 10.0
+DENSIDADE_IDEAL = 8.5
 DENSIDADE_PERIGOSA = 12.0    # mm de linha por mm²
 
 
