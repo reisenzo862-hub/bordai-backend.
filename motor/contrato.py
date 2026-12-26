@@ -3,8 +3,8 @@ Máscaras são arrays bool HxW do canvas inteiro; mm = px / px_por_mm."""
 from dataclasses import dataclass, field
 import numpy as np
 
-ESPACAMENTO_MM = 0.40   # entre linhas do tatami / penetrações do mesmo lado do satin
-PONTO_MM = 3.5          # comprimento de ponto do preenchimento
+ESPACAMENTO_MM = 0.35   # entre linhas do tatami / penetrações do mesmo lado do satin
+PONTO_MM = 3.0          # comprimento de ponto do preenchimento para curvas perfeitas
 PONTO_MAX_MM = 4.0      # máximo de ponto corrido/preenchimento
 SATIN_MAX_MM = 7.0      # largura máxima de coluna satin (um ponto de satin pode ir até isso)
 PONTO_MIN_MM = 0.5
